@@ -1,0 +1,21 @@
+{
+    "dataset": "sample_student_data.csv",
+    "model": "Random Forest Classifier",
+    "task": "classification",
+    "target": "pass/fail",
+    "accuracy": 1.0,
+    "confusion_matrix_labels": [
+        "fail",
+        "pass"
+    ],
+    "confusion_matrix": [
+        [
+            3,
+            0
+        ],
+        [
+            0,
+            3
+        ]
+    ]
+}
