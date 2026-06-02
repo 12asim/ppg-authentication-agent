@@ -7,34 +7,50 @@
 
 ## How AI Was Used
 
-- Clarifying AI agent concepts
-- Comparing possible project structures
-- Debugging specific Python errors
-- Reviewing code organization
+AI tools were used as support tools during development, mainly for:
+
+- Clarifying AI agent and machine learning concepts
+- Debugging Python and environment issues
+- Reviewing project structure and code organization
 - Improving documentation wording
-- Testing the idea of an LLM choosing predefined Python tools
+- Planning next implementation steps
+- Testing the idea of an LLM choosing from predefined Python tools
 
-## Work I Reviewed / Ran Myself
+## Work Reviewed / Run Manually
 
-- Studied the assigned AI agent resources
-- Built and ran the pipeline locally
-- Reviewed the Python files and project structure
-- Tested CSV loading
-- Tested Random Forest training
-- Checked accuracy output
-- Checked confusion matrix output
-- Reviewed the generated Markdown report
-- Tested the command-based agent flow
-- Tested the Gemini tool chooser
-- Identified current limitations
-- Prepared questions for the next research meeting
+The project code and outputs were reviewed and tested manually, including:
+
+- Running the pipeline locally
+- Testing CSV and Excel loading
+- Testing row-wise dataset combining
+- Testing index-based dataset merging
+- Running multiple model comparison
+- Checking generated JSON results
+- Reviewing generated Markdown reports
+- Verifying best-model selection logic
+- Reviewing current limitations before sharing updates
+
+## Current Prototype Status
+
+The current prototype uses sample datasets to test workflow behavior before using real PPG data.
+
+Current capabilities include:
+
+- Loading multiple file formats
+- Combining datasets with matching columns
+- Merging split-feature datasets using an ID column
+- Running multiple classification models
+- Comparing model results
+- Selecting the best model based on test accuracy
+- Generating result reports
 
 ## Current Limitations
 
-- Current prototype uses a toy dataset
-- Not connected to real PPG data yet
-- No confirmed dataset, labels, sampling rate, or authentication algorithms yet
+- Uses sample data, not real PPG data yet
+- Accuracy values are only for workflow testing
+- Real preprocessing and feature extraction still need to follow the lab’s current PPG pipeline
+- Model-selection logic is currently based only on accuracy
 
 ## Important Boundary
 
-The LLM is not allowed to run arbitrary code. In this prototype, it only chooses from predefined tools. The actual work is done by Python functions.
+The LLM does not run arbitrary code. In this prototype, AI is used for learning, debugging, planning, and tool-selection experiments. The actual data loading, model training, evaluation, and report generation are done by Python functions.

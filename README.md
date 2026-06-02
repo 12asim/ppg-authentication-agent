@@ -1,28 +1,32 @@
-# ML Agent Pipeline
+# ML Agent Pipeline Prototype
 
-Small practice project for learning AI-agent-controlled machine learning workflows.
-
-This prototype uses a simple dataset to test the structure of an agent-driven pipeline before adapting the same idea to PPG data processing and biometric authentication.
-
-## Current Features
-
-- Load CSV data
-- Train a Random Forest classifier
-- Generate predictions
-- Calculate accuracy
-- Create a confusion matrix
-- Save results to JSON
-- Generate a short report
-- Test basic agent-style tool selection
-- Test an LLM tool chooser using Gemini
+Prototype for an AI-agent-controlled machine learning workflow for future PPG data processing and biometric authentication research.
 
 ## Current Status
 
-This is a learning prototype. It is not yet a real PPG pipeline.
+This project is not a full PPG pipeline yet.  
+It currently uses sample datasets to test data loading, dataset combining, model comparison, and report generation.
 
-The purpose is to understand the workflow structure first:
+## Features
 
-user request -> agent chooses tool -> Python function runs -> output/report saved
+### Agent v1
+- Load CSV data
+- Train a Random Forest classifier
+- Calculate accuracy
+- Generate confusion matrix
+- Save JSON results
+- Generate Markdown report
+- Test basic tool-selection flow
+- Optional Gemini tool chooser
+
+### Agent v2
+- Load CSV and Excel files
+- Combine datasets by rows when columns match
+- Merge split-feature datasets using a shared ID column
+- Run multiple classification models
+- Compare model accuracy
+- Select the best model
+- Save JSON and Markdown reports
 
 ## How to Run
 
@@ -31,50 +35,3 @@ Create and activate a virtual environment:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Run the simple local agent:
-
-```bash
-python3 main.py
-```
-
-Try commands such as:
-
-```text
-run pipeline
-show accuracy
-show report
-predict students
-quit
-```
-
-## Optional Gemini Agent
-
-The Gemini version requires a `GEMINI_API_KEY` stored locally in a `.env` file.
-
-Example `.env` format:
-
-```text
-GEMINI_API_KEY=your_key_here
-```
-
-Run it from the project root:
-
-```bash
-PYTHONPATH=examples python3 examples/llm_tool_agent.py
-```
-
-Do not commit `.env` or API keys.
-
-## Next Step
-
-Adapt the workflow toward PPG-style data:
-
-load data -> preprocess signal -> extract features -> compare models -> generate report

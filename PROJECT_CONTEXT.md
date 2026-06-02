@@ -8,9 +8,15 @@ Design and implementation of an AI agent to execute an end-to-end pipeline to pr
 
 Build an AI agent that automates parts of the research pipeline, starting with regression/classification workflows and becoming more complex over time.
 
+The current focus is on building the agent-controlled data and machine learning workflow before adapting it to real PPG data.
+
 ## Current Prototype
 
-The current prototype is a small machine learning agent project using a simple student dataset.
+The project currently has two prototype stages.
+
+### Agent v1
+
+Agent v1 used a small toy dataset to test the basic machine learning pipeline structure.
 
 It can:
 
@@ -23,17 +29,41 @@ It can:
 - Use a simple agent-style structure to trigger tools
 - Use Gemini as an optional LLM tool chooser
 
+### Agent v2
+
+Agent v2 extends the project toward Dr. Banavar’s next requirements.
+
+It can:
+
+- Load CSV and Excel files
+- Combine datasets by rows when columns match
+- Merge split-feature datasets using a shared ID column
+- Run multiple classification models
+- Compare model results
+- Select the best model based on test accuracy
+- Save JSON results
+- Generate Markdown reports
+
 ## Current Limitations
 
-- The current dataset is a toy dataset
-- The current prototype is not connected to real PPG data
-- No real dataset details have been provided yet
-- No confirmed sampling rate, labels, file format, or authentication algorithms yet
+- Current datasets are sample datasets, not real PPG data
+- Accuracy values are only used to test workflow behavior
+- Real preprocessing and feature extraction still need to follow the lab’s current PPG pipeline
+- Model selection is currently based only on accuracy
+- Real PPG dataset structure, labels, and file formats still need to be reviewed
 
 ## Next Technical Direction
 
-Move from a toy ML dataset to a PPG-style pipeline.
+Near-term direction:
 
-Target workflow:
+- Get PPG datasets from Fatemeh and Arfina
+- Review and replicate Arfina’s current pipeline
+- Improve dataset loading and validation
+- Improve automatic decision-making for combining or merging datasets
+- Expand model comparison beyond the current sample workflow
+- Later adapt the pipeline to real PPG preprocessing, feature extraction, and authentication
 
-load PPG data -> plot raw signal -> filter signal -> detect peaks -> extract features -> train authentication models -> compare results -> generate report
+Target long-term workflow:
+
+```text
+load PPG data -> preprocess/filter signal -> detect peaks -> extract features -> train authentication models -> compare results -> generate report
