@@ -1,0 +1,116 @@
+{
+    "target_column": "label",
+    "feature_columns": [
+        "feature_1",
+        "feature_2",
+        "feature_3",
+        "feature_4"
+    ],
+    "models_tested": [
+        {
+            "model": "Random Forest",
+            "accuracy": 1.0,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ]
+        },
+        {
+            "model": "Logistic Regression",
+            "accuracy": 1.0,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ]
+        },
+        {
+            "model": "LDA",
+            "accuracy": 1.0,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ]
+        },
+        {
+            "model": "KNN",
+            "accuracy": 0.5,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ]
+            ]
+        },
+        {
+            "model": "Decision Tree",
+            "accuracy": 1.0,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    1,
+                    0
+                ],
+                [
+                    0,
+                    1
+                ]
+            ]
+        },
+        {
+            "model": "SVM",
+            "accuracy": 0.5,
+            "status": "success",
+            "confusion_matrix": [
+                [
+                    0,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ]
+        }
+    ],
+    "best_model": {
+        "model": "Random Forest",
+        "accuracy": 1.0,
+        "status": "success",
+        "confusion_matrix": [
+            [
+                1,
+                0
+            ],
+            [
+                0,
+                1
+            ]
+        ]
+    }
+}

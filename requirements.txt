@@ -2,5 +2,6 @@ pandas
 numpy
 scikit-learn
 matplotlib
+openpyxl
 python-dotenv
 google-genai
