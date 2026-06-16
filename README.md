@@ -1,222 +1,133 @@
 # ML Agent Pipeline
 
-AI-agent-controlled machine-learning pipeline for PPG data.
+This project is an AI agent for running a PPG machine learning pipeline.
 
-This project explores how an LLM-based agent can automate a real machine-learning workflow. The current version focuses on processed PPG signal data and includes tools for data inspection, preprocessing, segmentation, quality checking, feature extraction, model training, feature-importance analysis, evaluation-protocol checking, output tracking, next-step recommendation, and report generation.
+My goal is to create an AI agent that can decide which tools to use to process a dataset.
 
-## Current Status
+The AI does not directly process the data by itself. Instead, it acts as the planner. It looks at the user request, the current dataset state, and the available tools. Then it chooses the workflow steps. Python executes the selected tools.
 
-The real PPG pipeline can run end-to-end on the processed dataset provided for this research project. The current local dataset contains 46 PPG CSV files.
+## Current goal
 
-The agent can interpret natural-language requests and select from predefined safe tools. The LLM does not run arbitrary code. It only chooses which pipeline tool should run, and Python validates the selected tool before execution.
+The current pipeline focuses on PPG data.
 
-## What the Agent Can Do
+The agent can take an active dataset folder and move it through the workflow:
 
-The agent can understand requests such as:
+inspect dataset
+→ check compatibility
+→ create manifest
+→ standardize files
+→ preprocess PPG
+→ segment signals
+→ quality check segments
+→ extract features
+→ train baseline models
+→ generate report
 
-```text
-Can you check if the PPG data is there?
-What is the current pipeline status?
-What should I do next?
-Can you show me which outputs exist?
-Generate the final report.
-Run the whole pipeline.
-```
+## How the agent works
 
-Then it selects and runs the correct safe tool.
+The project has two main parts:
 
-## Demo Screenshot
+AI planner
+Python tools
 
-The LLM agent can interpret a natural-language request, select a predefined safe tool, and return the current pipeline status.
+The AI planner chooses what should happen next.
 
-![LLM agent demo](docs/images/llm_agent_demo.png)
+The Python tools do the actual work, such as reading files, cleaning data, running preprocessing, training models, and writing reports.
 
-## Main Features
+The agent saves decision logs so I can see what the AI selected and why.
 
-- Inspect processed PPG CSV files
-- Preprocess raw PPG signals
-- Segment signals into fixed-length windows
-- Run quality checks on segments
-- Extract baseline machine-learning features
-- Train and compare baseline classifiers
-- Analyze feature importance
-- Check evaluation-protocol limitations
-- Generate a final Markdown report
-- Report pipeline status
-- Recommend the next workflow step
-- Use Gemini for natural-language tool selection
-- Use manual fallback if the LLM API fails
+## Active tools
 
-## Project Structure
+The current active tools are:
 
-```text
+inspect_active_dataset
+check_active_dataset_compatibility
+generate_active_dataset_intake_report
+generate_active_dataset_manifest
+standardize_active_dataset
+preprocess_standardized_active_dataset
+run_standardized_active_full_pipeline
+generate_active_experiment_report
+check_evaluation_protocol
+list_expected_outputs
+get_pipeline_status
+recommend_next_step
+
+## Project structure
+
 ml-agent-pipeline/
 │
-├── real_ppg/       Active real PPG pipeline and agent tools
-├── docs/           Project notes, reports, and architecture documentation
-├── archive/        Earlier prototypes and learning-stage experiments
-├── examples/       Example/sample files
+├── real_ppg/
+│   ├── workflow_agent_controller.py
+│   ├── tools.py
+│   ├── dataset_intake.py
+│   ├── dataset_standardizer.py
+│   ├── preprocess_ppg.py
+│   ├── standardized_pipeline.py
+│   ├── active_experiment_report.py
+│   └── check_evaluation_protocol.py
 │
+├── docs/
+├── archive/
 ├── README.md
 ├── requirements.txt
-├── main.py
 └── .gitignore
-```
 
-Private data, private outputs, API keys, and private reference code are intentionally ignored by Git.
+## Important files
+
+workflow_agent_controller.py is the main agent entry point.
+
+tools.py is the tool registry. It exposes the safe tools that the AI planner can choose from.
+
+dataset_intake.py inspects a dataset and checks whether the files look compatible with the current PPG pipeline.
+
+dataset_standardizer.py converts compatible PPG files into a standard format.
+
+preprocess_ppg.py cleans and filters standardized PPG signals.
+
+standardized_pipeline.py runs segmentation, quality checks, feature extraction, and baseline model training.
+
+active_experiment_report.py generates a report for the active dataset run.
+
+check_evaluation_protocol.py explains whether the current results are a real biometric evaluation or only a sanity check.
+
+## Running the agent
+
+Set the active dataset in .env:
+
+LLM_PROVIDER=ollama
+OLLAMA_MODEL=qwen2.5:1.5b
+PLANNING_MODE=ai
+ACTIVE_DATASET_DIR=data_private/incoming/example_dataset
+
+Then run:
+
+python3 real_ppg/workflow_agent_controller.py
+
+Example prompts:
+
+inspect the active dataset
+check if this dataset is compatible
+create a manifest
+standardize the dataset
+run the full active pipeline
+generate the experiment report
+what should I do next?
+
+## Notes
+
+Private data and outputs are not committed to GitHub.
 
 Ignored local folders include:
 
-```text
 data_private/
 outputs_private/
 reference_private/
 venv/
 .env
-```
 
-## Active Entry Points
+## Current limitation
 
-### LLM Agent Controller
+The pipeline can run end to end, but the model accuracy should not automatically be treated as a final biometric authentication result.
 
-```bash
-python real_ppg/llm_agent_controller.py
-```
-
-This is the main agent entry point. It uses Gemini to interpret the user's request and select one predefined safe tool.
-
-### Tool Layer
-
-```text
-real_ppg/tools.py
-```
-
-This file defines the safe tools that the agent is allowed to run.
-
-### Full Pipeline Runner
-
-```bash
-python real_ppg/run_real_ppg_pipeline.py
-```
-
-This runs the full script-based PPG pipeline.
-
-## Available Agent Tools
-
-The current tool set includes:
-
-```text
-inspect_data
-preprocess_data
-segment_data
-quality_check_segments
-extract_features
-train_baseline_models
-analyze_feature_importance
-check_evaluation_protocol
-generate_final_report
-run_full_pipeline
-list_expected_outputs
-get_pipeline_status
-recommend_next_step
-```
-
-## How to Run
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create a local `.env` file with your Gemini API key:
-
-```text
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.5-flash-lite
-```
-
-Run the LLM agent:
-
-```bash
-python real_ppg/llm_agent_controller.py
-```
-
-Example requests:
-
-```text
-Can you check if the PPG data is there?
-What is the current pipeline status?
-What should I do next?
-Can you show me which outputs exist?
-Generate the final report.
-Run the whole pipeline.
-```
-
-## Pipeline Overview
-
-The real PPG workflow currently follows this sequence:
-
-```text
-processed PPG CSV files
-→ preprocessing
-→ segmentation
-→ quality checking
-→ feature extraction
-→ baseline model training
-→ feature importance analysis
-→ evaluation protocol checking
-→ final report generation
-```
-
-The agent can run these steps individually or check which steps are already complete.
-
-## Current Results
-
-The current local processed dataset contains 46 PPG CSV files.
-
-The pipeline has successfully produced:
-
-- Preprocessing summary
-- Segment summary
-- Quality-check summary
-- Feature table
-- Baseline model report
-- Feature-importance report
-- Evaluation-protocol report
-- Final combined report
-
-The baseline model results are useful as a first sanity check that the pipeline works end-to-end.
-
-## Important Limitation
-
-The current model results should not be treated as final biometric-authentication performance.
-
-The available processed dataset appears to contain only one session per subject. Because of that, a session-based train/test split is probably not possible with the current files alone. The current baseline model result is therefore a segment-level sanity check, not a final authentication result.
-
-The next research step is to confirm the meaning of the file labels and session identifiers, such as whether `001` represents a subject ID and whether `R0` represents a recording/session.
-
-## Agent Architecture
-
-The LLM does not run arbitrary code.
-
-Instead, the architecture is:
-
-```text
-User request
-→ LLM interprets intent
-→ LLM selects a predefined tool
-→ Python validates the selected tool name
-→ Safe PPG pipeline function runs
-→ Result is returned to the user
-```
-
-If the Gemini API fails because of overload or another API issue, the system does not fall back to keyword guessing. It asks the user to manually choose a tool from a numbered menu.
-
-This keeps the system transparent, safe, and easier to explain.
-
-## Notes
-
-This repository contains the active research pipeline and earlier archived prototypes. The main current work is in `real_ppg/`.
-
-The `archive/` folder is kept for project history, but it is not the recommended entry point for running the current system.
+If segments from the same recording appear in both train and test sets, the result can be too optimistic. A stronger evaluation needs a better subject/session split or separate recording sessions.
