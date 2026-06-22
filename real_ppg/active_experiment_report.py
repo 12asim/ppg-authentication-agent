@@ -110,6 +110,24 @@ def generate_active_experiment_report(
 
     best_model, best_accuracy = get_best_model(model_results_df)
 
+    split_strategy = None
+    train_rows = None
+    test_rows = None
+
+    if model_results_df is not None and len(model_results_df) > 0:
+        first_model_row = model_results_df.iloc[0]
+
+        split_strategy = first_model_row.get("split_strategy")
+
+        if "train_rows" in model_results_df.columns and pd.notna(first_model_row.get("train_rows")):
+            train_rows = int(first_model_row.get("train_rows"))
+
+        if "test_rows" in model_results_df.columns and pd.notna(first_model_row.get("test_rows")):
+            test_rows = int(first_model_row.get("test_rows"))
+
+    train_features_path = pipeline_root / "splits" / "train_features.csv"
+    test_features_path = pipeline_root / "splits" / "test_features.csv"
+
     processed_files = bool_count(preprocess_df, "success", True)
     failed_preprocess_files = bool_count(preprocess_df, "success", False)
 
@@ -159,6 +177,19 @@ def generate_active_experiment_report(
     lines.append("")
     lines.append(f"- Best model: {best_model}")
     lines.append(f"- Best accuracy: {best_accuracy}")
+    lines.append("")
+    lines.append("## Train/test split")
+    lines.append("")
+    lines.append(f"- Split strategy: {split_strategy if split_strategy else 'not available'}")
+    lines.append(f"- Train rows: {train_rows if train_rows is not None else 'not available'}")
+    lines.append(f"- Test rows: {test_rows if test_rows is not None else 'not available'}")
+    lines.append(f"- Training features: `{relative_path(train_features_path)}`")
+    lines.append(f"- Testing features: `{relative_path(test_features_path)}`")
+    lines.append("")
+    lines.append(
+        "The model is trained on the training feature table and evaluated on the testing feature table. "
+        "This makes the training/testing setup explicit, although the current split is still segment-level."
+    )
     lines.append("")
 
     if model_results_df is not None:
@@ -212,6 +243,11 @@ def generate_active_experiment_report(
         "session_ids": session_ids,
         "best_model": best_model,
         "best_accuracy": best_accuracy,
+        "split_strategy": split_strategy,
+        "train_rows": train_rows,
+        "test_rows": test_rows,
+        "train_features_path": relative_path(train_features_path),
+        "test_features_path": relative_path(test_features_path),
     }
 
 

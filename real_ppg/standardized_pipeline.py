@@ -447,7 +447,7 @@ def extract_features(output_root):
     }
 
 
-def train_models(output_root):
+def train_models(output_root, test_size=0.20):
     output_root = resolve_path(output_root)
 
     features_path = output_root / "ppg_segment_features.csv"
@@ -463,9 +463,13 @@ def train_models(output_root):
 
     non_feature_columns = {
         "segment_file",
+        "source_file",
+        "good_segment_file",
         "subject_id",
         "session_id",
         "segment_index",
+        "recording_id",
+        "split",
         "error",
     }
 
@@ -478,8 +482,9 @@ def train_models(output_root):
     y = df["subject_id"]
 
     valid_mask = X.notna().all(axis=1) & y.notna()
-    X = X[valid_mask]
-    y = y[valid_mask]
+    model_df = df.loc[valid_mask].copy()
+    X = X.loc[valid_mask]
+    y = y.loc[valid_mask]
 
     if len(X) < 10 or y.nunique() < 2:
         return {
@@ -495,13 +500,34 @@ def train_models(output_root):
             "message": "At least one class has fewer than 2 samples.",
         }
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=0.25,
+    train_index, test_index = train_test_split(
+        model_df.index,
+        test_size=test_size,
         random_state=42,
         stratify=y,
     )
+
+    X_train = X.loc[train_index]
+    X_test = X.loc[test_index]
+    y_train = y.loc[train_index]
+    y_test = y.loc[test_index]
+
+    split_dir = output_root / "splits"
+    split_dir.mkdir(parents=True, exist_ok=True)
+
+    train_features_path = split_dir / "train_features.csv"
+    test_features_path = split_dir / "test_features.csv"
+
+    train_df = model_df.loc[train_index].copy()
+    test_df = model_df.loc[test_index].copy()
+
+    train_df["split"] = "train"
+    test_df["split"] = "test"
+
+    train_df.to_csv(train_features_path, index=False)
+    test_df.to_csv(test_features_path, index=False)
+
+    split_strategy = "segment_level_random_80_20"
 
     models = {
         "Random Forest": RandomForestClassifier(n_estimators=200, random_state=42),
@@ -541,6 +567,7 @@ def train_models(output_root):
                     "accuracy": clean_float(accuracy),
                     "train_rows": int(len(X_train)),
                     "test_rows": int(len(X_test)),
+                    "split_strategy": split_strategy,
                     "status": "success",
                     "message": "",
                 }
@@ -558,6 +585,7 @@ def train_models(output_root):
                     "accuracy": None,
                     "train_rows": int(len(X_train)),
                     "test_rows": int(len(X_test)),
+                    "split_strategy": split_strategy,
                     "status": "failed",
                     "message": str(error),
                 }
@@ -580,8 +608,16 @@ def train_models(output_root):
     lines.append(f"- Subject count: {y.nunique()}")
     lines.append(f"- Train rows: {len(X_train)}")
     lines.append(f"- Test rows: {len(X_test)}")
+    lines.append(f"- Split strategy: {split_strategy}")
     lines.append(f"- Best model: {best_name}")
     lines.append(f"- Best accuracy: {clean_float(best_accuracy)}")
+    lines.append("")
+    lines.append("## Train/test split")
+    lines.append("")
+    lines.append(f"- Training features: `{relative_path(train_features_path)}`")
+    lines.append(f"- Testing features: `{relative_path(test_features_path)}`")
+    lines.append("- The model learns from the training feature table.")
+    lines.append("- The model is evaluated on the testing feature table.")
     lines.append("")
     lines.append("## Model comparison")
     lines.append("")
@@ -590,8 +626,9 @@ def train_models(output_root):
     lines.append("## Important limitation")
     lines.append("")
     lines.append(
-        "These results should be treated as a sanity check unless the evaluation protocol is confirmed. "
-        "If segments from the same recording appear in both train and test sets, accuracy can be too optimistic."
+        "This is an explicit train/test split, but it is still a segment-level random split. "
+        "If segments from the same recording appear in both train and test sets, accuracy can be too optimistic. "
+        "A stronger biometric evaluation should use separate sessions or recordings for testing when available."
     )
     lines.append("")
 
@@ -615,13 +652,18 @@ def train_models(output_root):
 
     return {
         "success": best_name is not None,
-        "message": "Model training completed.",
+        "message": "Model training and testing completed.",
         "model_results_path": relative_path(model_results_path),
         "model_report_path": relative_path(report_path),
+        "train_features_path": relative_path(train_features_path),
+        "test_features_path": relative_path(test_features_path),
+        "split_strategy": split_strategy,
         "model_count": int(len(models)),
         "best_model": best_name,
         "best_accuracy": clean_float(best_accuracy),
         "feature_row_count": int(len(X)),
+        "train_rows": int(len(X_train)),
+        "test_rows": int(len(X_test)),
         "subject_count": int(y.nunique()),
     }
 
@@ -657,6 +699,9 @@ def run_full_standardized_pipeline(preprocessed_dir, output_root):
         "rejected_segment_count": quality_result.get("rejected_segment_count"),
         "features_path": feature_result.get("features_path"),
         "feature_row_count": feature_result.get("feature_row_count"),
+        "train_features_path": model_result.get("train_features_path"),
+        "test_features_path": model_result.get("test_features_path"),
+        "split_strategy": model_result.get("split_strategy"),
         "model_results_path": model_result.get("model_results_path"),
         "model_report_path": model_result.get("model_report_path"),
         "model_count": model_result.get("model_count"),
