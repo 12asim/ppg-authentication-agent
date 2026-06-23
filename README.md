@@ -145,7 +145,3 @@ A random segment split can show whether the model separates subjects inside a da
 A cross-session split is stronger because the model trains on one set of recordings and tests on different recordings from the same subjects.
 
 Even cross-session results are not final real-world validation. More data, different devices, different days, and different conditions would be needed before making strong deployment claims.
-
-## Project status
-
-This repository is a professor-facing prototype. The main workflow is functional, and the current results show both the promise and the difficulty of PPG-based authentication.
