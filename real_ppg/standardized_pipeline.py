@@ -463,14 +463,11 @@ def train_models(output_root, test_size=0.20):
 
     non_feature_columns = {
         "segment_file",
-        "source_file",
-        "good_segment_file",
         "subject_id",
         "session_id",
         "segment_index",
-        "recording_id",
-        "split",
         "error",
+        "split",
     }
 
     feature_columns = [
@@ -482,9 +479,9 @@ def train_models(output_root, test_size=0.20):
     y = df["subject_id"]
 
     valid_mask = X.notna().all(axis=1) & y.notna()
-    model_df = df.loc[valid_mask].copy()
-    X = X.loc[valid_mask]
-    y = y.loc[valid_mask]
+    X = X[valid_mask]
+    y = y[valid_mask]
+    valid_df = df.loc[valid_mask].copy()
 
     if len(X) < 10 or y.nunique() < 2:
         return {
@@ -500,40 +497,53 @@ def train_models(output_root, test_size=0.20):
             "message": "At least one class has fewer than 2 samples.",
         }
 
-    train_index, test_index = train_test_split(
-        model_df.index,
+    split_strategy = f"segment_level_random_{int(round((1 - test_size) * 100))}_{int(round(test_size * 100))}"
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
         test_size=test_size,
         random_state=42,
         stratify=y,
     )
 
-    X_train = X.loc[train_index]
-    X_test = X.loc[test_index]
-    y_train = y.loc[train_index]
-    y_test = y.loc[test_index]
+    splits_dir = output_root / "splits"
+    splits_dir.mkdir(parents=True, exist_ok=True)
 
-    split_dir = output_root / "splits"
-    split_dir.mkdir(parents=True, exist_ok=True)
+    train_features_path = splits_dir / "train_features.csv"
+    test_features_path = splits_dir / "test_features.csv"
+    split_summary_path = splits_dir / "split_summary_by_subject.csv"
 
-    train_features_path = split_dir / "train_features.csv"
-    test_features_path = split_dir / "test_features.csv"
+    train_features_df = valid_df.loc[X_train.index].copy()
+    test_features_df = valid_df.loc[X_test.index].copy()
 
-    train_df = model_df.loc[train_index].copy()
-    test_df = model_df.loc[test_index].copy()
+    train_features_df["split"] = "train"
+    test_features_df["split"] = "test"
 
-    train_df["split"] = "train"
-    test_df["split"] = "test"
+    train_features_df.to_csv(train_features_path, index=False)
+    test_features_df.to_csv(test_features_path, index=False)
 
-    train_df.to_csv(train_features_path, index=False)
-    test_df.to_csv(test_features_path, index=False)
+    all_subjects = sorted(y.astype(str).unique().tolist())
 
-    split_strategy = "segment_level_random_80_20"
+    train_counts = y_train.astype(str).value_counts()
+    test_counts = y_test.astype(str).value_counts()
+    total_counts = y.astype(str).value_counts()
+
+    split_summary_df = pd.DataFrame({"subject_id": all_subjects})
+    split_summary_df["train_rows"] = split_summary_df["subject_id"].map(train_counts).fillna(0).astype(int)
+    split_summary_df["test_rows"] = split_summary_df["subject_id"].map(test_counts).fillna(0).astype(int)
+    split_summary_df["total_rows"] = split_summary_df["subject_id"].map(total_counts).fillna(0).astype(int)
+    split_summary_df["test_fraction"] = (
+        split_summary_df["test_rows"] / split_summary_df["total_rows"].replace(0, np.nan)
+    ).round(4)
+
+    split_summary_df.to_csv(split_summary_path, index=False)
 
     models = {
         "Random Forest": RandomForestClassifier(n_estimators=200, random_state=42),
         "Logistic Regression": make_pipeline(
             StandardScaler(),
-            LogisticRegression(max_iter=2000),
+            LogisticRegression(max_iter=3000),
         ),
         "LDA": make_pipeline(
             StandardScaler(),
@@ -552,40 +562,59 @@ def train_models(output_root, test_size=0.20):
 
     rows = []
     best_name = None
-    best_accuracy = -1
+    best_test_accuracy = -1
+    best_train_accuracy = None
+    best_gap = None
     best_predictions = None
+    best_classification_report = None
 
     for name, model in models.items():
         try:
             model.fit(X_train, y_train)
-            predictions = model.predict(X_test)
-            accuracy = accuracy_score(y_test, predictions)
+
+            train_predictions = model.predict(X_train)
+            test_predictions = model.predict(X_test)
+
+            train_accuracy = accuracy_score(y_train, train_predictions)
+            test_accuracy_value = accuracy_score(y_test, test_predictions)
+            generalization_gap = train_accuracy - test_accuracy_value
 
             rows.append(
                 {
                     "model": name,
-                    "accuracy": clean_float(accuracy),
+                    "accuracy": clean_float(test_accuracy_value),
+                    "train_accuracy": clean_float(train_accuracy),
+                    "test_accuracy": clean_float(test_accuracy_value),
+                    "generalization_gap": clean_float(generalization_gap),
                     "train_rows": int(len(X_train)),
                     "test_rows": int(len(X_test)),
-                    "split_strategy": split_strategy,
-                    "status": "success",
+                    "status": "ok",
                     "message": "",
                 }
             )
 
-            if accuracy > best_accuracy:
-                best_accuracy = accuracy
+            if test_accuracy_value > best_test_accuracy:
+                best_test_accuracy = test_accuracy_value
+                best_train_accuracy = train_accuracy
+                best_gap = generalization_gap
                 best_name = name
-                best_predictions = predictions
+                best_predictions = test_predictions
+                best_classification_report = classification_report(
+                    y_test,
+                    test_predictions,
+                    zero_division=0,
+                )
 
         except Exception as error:
             rows.append(
                 {
                     "model": name,
                     "accuracy": None,
+                    "train_accuracy": None,
+                    "test_accuracy": None,
+                    "generalization_gap": None,
                     "train_rows": int(len(X_train)),
                     "test_rows": int(len(X_test)),
-                    "split_strategy": split_strategy,
                     "status": "failed",
                     "message": str(error),
                 }
@@ -595,78 +624,164 @@ def train_models(output_root, test_size=0.20):
     models_dir.mkdir(parents=True, exist_ok=True)
 
     model_results_path = models_dir / "model_results.csv"
-    pd.DataFrame(rows).to_csv(model_results_path, index=False)
+    model_results_df = pd.DataFrame(rows)
+    model_results_df.to_csv(model_results_path, index=False)
+
+    confusion_matrix_path = models_dir / "best_model_confusion_matrix.csv"
+    predictions_path = models_dir / "best_model_test_predictions.csv"
 
     report_path = models_dir / "model_report.md"
 
     lines = []
+
     lines.append("# Standardized active dataset model report")
     lines.append("")
     lines.append("## Summary")
     lines.append("")
-    lines.append(f"- Feature rows: {len(X)}")
+    lines.append(f"- Feature rows used: {len(X)}")
     lines.append(f"- Subject count: {y.nunique()}")
-    lines.append(f"- Train rows: {len(X_train)}")
-    lines.append(f"- Test rows: {len(X_test)}")
-    lines.append(f"- Split strategy: {split_strategy}")
     lines.append(f"- Best model: {best_name}")
-    lines.append(f"- Best accuracy: {clean_float(best_accuracy)}")
+    lines.append(f"- Best train accuracy: {clean_float(best_train_accuracy)}")
+    lines.append(f"- Best test accuracy: {clean_float(best_test_accuracy)}")
+    lines.append(f"- Best generalization gap: {clean_float(best_gap)}")
     lines.append("")
+
     lines.append("## Train/test split")
     lines.append("")
+    lines.append(f"- Split strategy: {split_strategy}")
+    lines.append("- Random state: 42")
+    lines.append(f"- Test size: {test_size}")
+    lines.append(f"- Train rows: {len(X_train)}")
+    lines.append(f"- Test rows: {len(X_test)}")
     lines.append(f"- Training features: `{relative_path(train_features_path)}`")
     lines.append(f"- Testing features: `{relative_path(test_features_path)}`")
-    lines.append("- The model learns from the training feature table.")
-    lines.append("- The model is evaluated on the testing feature table.")
+    lines.append(f"- Split summary by subject: `{relative_path(split_summary_path)}`")
     lines.append("")
+
+    lines.append("## Split summary by subject")
+    lines.append("")
+    lines.append(split_summary_df.to_markdown(index=False))
+    lines.append("")
+
     lines.append("## Model comparison")
     lines.append("")
-    lines.append(pd.DataFrame(rows).to_markdown(index=False))
+
+    display_columns = [
+        "model",
+        "train_accuracy",
+        "test_accuracy",
+        "generalization_gap",
+        "train_rows",
+        "test_rows",
+        "status",
+        "message",
+    ]
+
+    display_df = model_results_df[display_columns].copy()
+    display_df = display_df.sort_values(
+        by=["test_accuracy", "train_accuracy"],
+        ascending=[False, False],
+        na_position="last",
+    )
+
+    lines.append(display_df.to_markdown(index=False))
     lines.append("")
-    lines.append("## Important limitation")
+
+    lines.append("## How to read the train/test gap")
     lines.append("")
     lines.append(
-        "This is an explicit train/test split, but it is still a segment-level random split. "
-        "If segments from the same recording appear in both train and test sets, accuracy can be too optimistic. "
-        "A stronger biometric evaluation should use separate sessions or recordings for testing when available."
+        "The generalization gap is train accuracy minus test accuracy. "
+        "A large gap means the model may be memorizing the training segments instead of generalizing well."
     )
     lines.append("")
 
     if best_predictions is not None:
-        labels = sorted(y.unique())
-        cm = confusion_matrix(y_test, best_predictions, labels=labels)
+        labels = sorted(y.astype(str).unique().tolist())
+
+        cm = confusion_matrix(
+            y_test.astype(str),
+            pd.Series(best_predictions).astype(str),
+            labels=labels,
+        )
+
         cm_df = pd.DataFrame(cm, index=labels, columns=labels)
+        cm_df.index.name = "true_subject"
+        cm_df.to_csv(confusion_matrix_path)
+
+        prediction_columns = [
+            col for col in ["segment_file", "subject_id", "session_id", "segment_index"]
+            if col in valid_df.columns
+        ]
+
+        prediction_df = valid_df.loc[X_test.index, prediction_columns].copy()
+        prediction_df["predicted_subject_id"] = pd.Series(best_predictions, index=X_test.index).astype(str)
+        prediction_df["correct"] = (
+            prediction_df["subject_id"].astype(str)
+            == prediction_df["predicted_subject_id"].astype(str)
+        )
+
+        prediction_df.to_csv(predictions_path, index=False)
 
         lines.append("## Best model confusion matrix")
         lines.append("")
+        lines.append(f"Saved CSV: `{relative_path(confusion_matrix_path)}`")
+        lines.append("")
         lines.append(cm_df.to_markdown())
         lines.append("")
+
+        lines.append("## Best model test predictions")
+        lines.append("")
+        lines.append(f"Saved CSV: `{relative_path(predictions_path)}`")
+        lines.append("")
+
         lines.append("## Classification report")
         lines.append("")
         lines.append("```text")
-        lines.append(classification_report(y_test, best_predictions, zero_division=0))
+        lines.append(best_classification_report)
         lines.append("```")
         lines.append("")
 
-    report_path.write_text("\n".join(lines))
+    lines.append("## Meeting-ready interpretation")
+    lines.append("")
+    lines.append(
+        "The pipeline now uses an explicit held-out train/test split and reports both train and test accuracy. "
+        "This makes the baseline evaluation clearer than reporting one accuracy number alone."
+    )
+    lines.append("")
+
+    lines.append("## Important limitation")
+    lines.append("")
+    lines.append(
+        "This is still a segment-level split. If segments from the same recording appear in both train and test sets, "
+        "the result can be optimistic. Because only one session label is currently detected, this should be presented "
+        "as a clear baseline evaluation, not a final cross-session biometric validation."
+    )
+    lines.append("")
+
+    report_path.write_text(chr(10).join(lines))
 
     return {
         "success": best_name is not None,
-        "message": "Model training and testing completed.",
+        "message": "Model training completed.",
         "model_results_path": relative_path(model_results_path),
         "model_report_path": relative_path(report_path),
+        "confusion_matrix_path": relative_path(confusion_matrix_path) if best_predictions is not None else None,
+        "best_model_predictions_path": relative_path(predictions_path) if best_predictions is not None else None,
         "train_features_path": relative_path(train_features_path),
         "test_features_path": relative_path(test_features_path),
-        "split_strategy": split_strategy,
+        "split_summary_path": relative_path(split_summary_path),
         "model_count": int(len(models)),
         "best_model": best_name,
-        "best_accuracy": clean_float(best_accuracy),
-        "feature_row_count": int(len(X)),
+        "best_accuracy": clean_float(best_test_accuracy),
+        "best_train_accuracy": clean_float(best_train_accuracy),
+        "best_test_accuracy": clean_float(best_test_accuracy),
+        "best_generalization_gap": clean_float(best_gap),
+        "split_strategy": split_strategy,
         "train_rows": int(len(X_train)),
         "test_rows": int(len(X_test)),
+        "feature_row_count": int(len(X)),
         "subject_count": int(y.nunique()),
     }
-
 
 def run_full_standardized_pipeline(preprocessed_dir, output_root):
     segment_result = segment_preprocessed_files(
@@ -708,6 +823,17 @@ def run_full_standardized_pipeline(preprocessed_dir, output_root):
         "best_model": model_result.get("best_model"),
         "best_accuracy": model_result.get("best_accuracy"),
         "subject_count": model_result.get("subject_count"),
+        "split_strategy": model_result.get("split_strategy"),
+        "train_rows": model_result.get("train_rows"),
+        "test_rows": model_result.get("test_rows"),
+        "train_features_path": model_result.get("train_features_path"),
+        "test_features_path": model_result.get("test_features_path"),
+        "split_summary_path": model_result.get("split_summary_path"),
+        "confusion_matrix_path": model_result.get("confusion_matrix_path"),
+        "best_model_predictions_path": model_result.get("best_model_predictions_path"),
+        "best_train_accuracy": model_result.get("best_train_accuracy"),
+        "best_test_accuracy": model_result.get("best_test_accuracy"),
+        "best_generalization_gap": model_result.get("best_generalization_gap"),
     }
 
 

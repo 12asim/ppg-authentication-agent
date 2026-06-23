@@ -1,6 +1,7 @@
 from pathlib import Path
 import argparse
 import json
+import re
 
 import pandas as pd
 
@@ -71,6 +72,27 @@ def clean_float(value, digits=6):
     return round(value, digits)
 
 
+
+def read_model_report_value(model_report_path, label):
+    model_report_path = resolve_path(model_report_path)
+
+    if not model_report_path.exists():
+        return None
+
+    text = model_report_path.read_text()
+
+    pattern = rf"^- {re.escape(label)}:\s*(.+)$"
+
+    for line in text.splitlines():
+        match = re.match(pattern, line.strip())
+        if match:
+            value = match.group(1).strip()
+            if value and value.lower() not in {"none", "null", "not available"}:
+                return value
+
+    return None
+
+
 def get_best_model(model_results_df):
     if model_results_df is None or "accuracy" not in model_results_df.columns:
         return None, None
@@ -110,7 +132,7 @@ def generate_active_experiment_report(
 
     best_model, best_accuracy = get_best_model(model_results_df)
 
-    split_strategy = None
+    split_strategy = read_model_report_value(model_report_path, "Split strategy")
     train_rows = None
     test_rows = None
 
@@ -147,6 +169,18 @@ def generate_active_experiment_report(
 
     if features_df is not None and "session_id" in features_df.columns:
         session_ids = sorted(features_df["session_id"].dropna().astype(str).unique().tolist())
+
+    if split_strategy is None:
+        train_rows_value = locals().get("train_rows")
+        test_rows_value = locals().get("test_rows")
+
+        if train_rows_value is not None and test_rows_value is not None:
+            total_split_rows = train_rows_value + test_rows_value
+
+            if total_split_rows > 0:
+                train_percent = int(round((train_rows_value / total_split_rows) * 100))
+                test_percent = 100 - train_percent
+                split_strategy = f"segment_level_random_{train_percent}_{test_percent}"
 
     if output_path is None:
         output_path = pipeline_root / "active_dataset_experiment_report.md"

@@ -1,5 +1,8 @@
 numpy
+opencv-python
 pandas
-scipy
+python-dotenv
+requests
 scikit-learn
+scipy
 tabulate

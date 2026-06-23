@@ -50,6 +50,14 @@ AVAILABLE_TOOLS = {
         "function": tools.run_standardized_active_full_pipeline,
         "description": "Run the active dataset through intake, manifest generation, standardization, preprocessing, segmentation, quality check, feature extraction, and baseline model training.",
     },
+    "extract_active_vital_signs": {
+        "function": tools.extract_active_vital_signs,
+        "description": "Extract PPG-derived vital signs, heart-rate estimates, pulse-interval features, quality flags, and vital-sign reports from the active pipeline outputs.",
+    },
+    "evaluate_active_authentication": {
+        "function": tools.evaluate_active_authentication,
+        "description": "Run authentication-style PPG verification using genuine and impostor trials, then report FAR, FRR, EER, AUC, and dataset limitations.",
+    },
     "generate_active_experiment_report": {
         "function": tools.generate_active_experiment_report,
         "description": "Generate one Markdown report summarizing the active dataset experiment, including preprocessing, segmentation, quality, features, model comparison, best model, accuracy, and limitations.",
@@ -403,7 +411,9 @@ def print_tools():
     print("  4. standardize")
     print("  5. preprocess-active")
     print("  6. run-active")
-    print("  7. experiment-report")
+    print("  7. vital-signs")
+    print("  8. authentication")
+    print("  9. experiment-report")
     print()
     print("AI prompts:")
     print("  inspect the active dataset")
@@ -682,6 +692,10 @@ def handle_direct_command(command, verbose):
 
         "run-active": "run_standardized_active_full_pipeline",
         "run-active-full": "run_standardized_active_full_pipeline",
+
+        "vital-signs": "extract_active_vital_signs",
+
+        "authentication": "evaluate_active_authentication",
 
         "experiment-report": "generate_active_experiment_report",
         "active-report": "generate_active_experiment_report",

@@ -9,6 +9,16 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+try:
+    from real_ppg.vital_signs import extract_vital_signs
+except ImportError:
+    from vital_signs import extract_vital_signs
+
+try:
+    from real_ppg.authentication_evaluation import run_authentication_evaluation
+except ImportError:
+    from authentication_evaluation import run_authentication_evaluation
+
 def load_env_file_for_tools():
     env_path = PROJECT_ROOT / ".env"
 
@@ -97,7 +107,7 @@ def inspect_active_dataset():
 
     return dataset_intake.inspect_dataset_folder(
         dataset_dir=get_active_dataset_dir(),
-        max_files=100,
+        max_files=1000000,
     )
 
 
@@ -139,7 +149,7 @@ def generate_active_dataset_intake_report():
 
     return dataset_intake.generate_dataset_intake_report(
         dataset_dir=get_active_dataset_dir(),
-        max_files=100,
+        max_files=1000000,
         output_path=active_run_dir / "intake_report.md",
     )
 
@@ -155,7 +165,7 @@ def generate_active_dataset_manifest():
 
     return dataset_intake.generate_dataset_manifest(
         dataset_dir=get_active_dataset_dir(),
-        max_files=100,
+        max_files=1000000,
         output_path=active_run_dir / "manifest.csv",
     )
 
@@ -175,7 +185,7 @@ def standardize_active_dataset():
 
     manifest_result = dataset_intake.generate_dataset_manifest(
         dataset_dir=get_active_dataset_dir(),
-        max_files=100,
+        max_files=1000000,
         output_path=manifest_path,
     )
 
@@ -266,6 +276,52 @@ def run_standardized_active_full_pipeline():
     }
 
 
+
+def extract_active_vital_signs():
+    active_run_dir = get_active_run_dir()
+    pipeline_root = active_run_dir / "pipeline"
+
+    feature_table_path = pipeline_root / "ppg_segment_features.csv"
+
+    if not feature_table_path.exists():
+        return {
+            "success": False,
+            "message": "Missing ppg_segment_features.csv. Run the full active pipeline before extracting vital signs.",
+            "pipeline_root": relative_path(pipeline_root),
+            "expected_feature_table": relative_path(feature_table_path),
+        }
+
+    result = extract_vital_signs(
+        pipeline_root=pipeline_root,
+        default_fs=14.0,
+    )
+
+    return result
+
+
+
+def evaluate_active_authentication():
+    active_run_dir = get_active_run_dir()
+    pipeline_root = active_run_dir / "pipeline"
+
+    train_features_path = pipeline_root / "splits" / "train_features.csv"
+    test_features_path = pipeline_root / "splits" / "test_features.csv"
+
+    if not train_features_path.exists() or not test_features_path.exists():
+        return {
+            "success": False,
+            "message": "Missing train/test feature split. Run the full active pipeline before authentication evaluation.",
+            "train_features_path": relative_path(train_features_path),
+            "test_features_path": relative_path(test_features_path),
+        }
+
+    result = run_authentication_evaluation(
+        pipeline_root=pipeline_root,
+    )
+
+    return result
+
+
 def generate_active_experiment_report():
     active_run_dir = get_active_run_dir()
 
@@ -319,6 +375,14 @@ def expected_outputs():
         "standardized_data": active_run_dir / "standardized",
         "preprocessing_output": active_run_dir / "preprocessed",
         "pipeline_output": active_run_dir / "pipeline",
+        "vital_signs_by_segment": active_run_dir / "pipeline" / "vital_signs" / "vital_signs_by_segment.csv",
+        "vital_signs_summary_by_subject": active_run_dir / "pipeline" / "vital_signs" / "vital_signs_summary_by_subject.csv",
+        "vital_signs_report": active_run_dir / "pipeline" / "vital_signs" / "vital_signs_report.md",
+        "authentication_trials": active_run_dir / "pipeline" / "authentication" / "authentication_trials.csv",
+        "authentication_thresholds": active_run_dir / "pipeline" / "authentication" / "authentication_thresholds.csv",
+        "authentication_metrics": active_run_dir / "pipeline" / "authentication" / "authentication_metrics.csv",
+        "authentication_report": active_run_dir / "pipeline" / "authentication" / "authentication_report.md",
+        "authentication_limitation_report": active_run_dir / "pipeline" / "authentication" / "authentication_limitation_report.md",
         "active_experiment_report": active_run_dir / "experiment_report.md",
         "protocol_report": PROJECT_ROOT / "outputs_private" / "real_ppg_protocol" / "evaluation_protocol_report.md",
     }
@@ -353,6 +417,14 @@ def get_pipeline_status():
         "standardized_data": "standardization",
         "preprocessing_output": "preprocessing",
         "pipeline_output": "full active pipeline",
+        "vital_signs_by_segment": "vital signs by segment",
+        "vital_signs_summary_by_subject": "vital signs summary by subject",
+        "vital_signs_report": "vital signs report",
+        "authentication_trials": "authentication trials",
+        "authentication_thresholds": "authentication thresholds",
+        "authentication_metrics": "authentication metrics",
+        "authentication_report": "authentication report",
+        "authentication_limitation_report": "authentication limitation report",
         "active_experiment_report": "active experiment report",
         "protocol_report": "evaluation protocol check",
     }
@@ -381,6 +453,10 @@ def recommend_next_step():
         recommendation = "Inspect the active dataset and confirm it is compatible before running the pipeline."
     elif "full active pipeline" in status["missing_steps"]:
         recommendation = "Run the full active dataset workflow."
+    elif "vital signs report" in status["missing_steps"]:
+        recommendation = "Extract vital signs from the active PPG pipeline outputs."
+    elif "authentication report" in status["missing_steps"]:
+        recommendation = "Run authentication-style evaluation and generate FAR, FRR, EER, and limitation reports."
     elif "active experiment report" in status["missing_steps"]:
         recommendation = "Generate the active experiment report."
     elif "evaluation protocol check" in status["missing_steps"]:
@@ -402,6 +478,8 @@ if __name__ == "__main__":
         "standardize_active_dataset",
         "preprocess_standardized_active_dataset",
         "run_standardized_active_full_pipeline",
+        "extract_active_vital_signs",
+        "evaluate_active_authentication",
         "generate_active_experiment_report",
         "check_evaluation_protocol",
         "list_expected_outputs",

@@ -1,133 +1,151 @@
-# ML Agent Pipeline
+# AI-guided PPG processing and authentication pipeline
 
-This project is an AI agent for running a PPG machine learning pipeline.
+This repository contains a prototype AI-guided workflow for processing photoplethysmography (PPG) data. The project is designed around an end-to-end pipeline: load PPG data, standardize file formats, preprocess signals, segment recordings, extract features and vital signs, compare machine learning models, run authentication-style evaluation, and generate reports.
 
-My goal is to create an AI agent that can decide which tools to use to process a dataset.
+The current prototype supports two types of evaluation:
 
-The AI does not directly process the data by itself. Instead, it acts as the planner. It looks at the user request, the current dataset state, and the available tools. Then it chooses the workflow steps. Python executes the selected tools.
+1. A same-session baseline using the Arfina processed PPG dataset.
+2. A cross-session evaluation using the public Seeing Red dataset.
 
-## Current goal
+The goal is not only to get high accuracy, but to make the pipeline honest about what each result means. The system reports when an experiment is only a segment-level baseline and when it is a stronger cross-session evaluation.
 
-The current pipeline focuses on PPG data.
+## Current capabilities
 
-The agent can take an active dataset folder and move it through the workflow:
+- Dataset intake and standardization for CSV-based PPG files
+- PPG preprocessing and segmentation
+- Segment quality checks
+- Baseline feature extraction
+- Vital-sign extraction from PPG segments
+- Model comparison across multiple algorithms
+- Authentication-style evaluation with genuine and impostor trials
+- FAR, FRR, EER, and AUC reporting
+- Cross-session train/test splitting
+- Limitation reporting for authentication claims
+- Agent controller for running workflow tools
 
-inspect dataset
-→ check compatibility
-→ create manifest
-→ standardize files
-→ preprocess PPG
-→ segment signals
-→ quality check segments
-→ extract features
-→ train baseline models
-→ generate report
+## Models currently compared
 
-## How the agent works
+- Random Forest
+- Logistic Regression
+- Linear Discriminant Analysis
+- Support Vector Machine
+- K-Nearest Neighbors
+- Decision Tree
 
-The project has two main parts:
+## Main results so far
 
-AI planner
-Python tools
+### Arfina processed PPG dataset
 
-The AI planner chooses what should happen next.
+The pipeline successfully processes the Arfina dataset and compares multiple models.
 
-The Python tools do the actual work, such as reading files, cleaning data, running preprocessing, training models, and writing reports.
+- Subjects: 46
+- Good vital-sign segments: 459
+- Best identification model: Decision Tree
+- Best held-out segment accuracy: 0.89899
+- Authentication-style baseline best model: Random Forest
+- Authentication-style baseline EER: 0.02076
+- Authentication-style baseline AUC: 0.99798
 
-The agent saves decision logs so I can see what the AI selected and why.
+This result should be interpreted as a segment-level baseline because the detected dataset structure contains one session label.
 
-## Active tools
+### Seeing Red cross-session dataset
 
-The current active tools are:
+The pipeline was also tested on the public Seeing Red dataset. The videos were converted into PPG CSV files, then split so that train and test data do not share the same subject-session recordings.
 
-inspect_active_dataset
-check_active_dataset_compatibility
-generate_active_dataset_intake_report
-generate_active_dataset_manifest
-standardize_active_dataset
-preprocess_standardized_active_dataset
-run_standardized_active_full_pipeline
-generate_active_experiment_report
-check_evaluation_protocol
-list_expected_outputs
-get_pipeline_status
-recommend_next_step
+- Subjects: 14
+- Recordings: 128
+- Train feature rows: 454
+- Test feature rows: 56
+- Subject-session overlap between train and test: none
+- Best cross-session authentication model: Random Forest
+- Cross-session EER: 0.33722
+- Cross-session AUC: 0.74284
 
-## Project structure
-
-ml-agent-pipeline/
-│
-├── real_ppg/
-│   ├── workflow_agent_controller.py
-│   ├── tools.py
-│   ├── dataset_intake.py
-│   ├── dataset_standardizer.py
-│   ├── preprocess_ppg.py
-│   ├── standardized_pipeline.py
-│   ├── active_experiment_report.py
-│   └── check_evaluation_protocol.py
-│
-├── docs/
-├── archive/
-├── README.md
-├── requirements.txt
-└── .gitignore
-
-## Important files
-
-workflow_agent_controller.py is the main agent entry point.
-
-tools.py is the tool registry. It exposes the safe tools that the AI planner can choose from.
-
-dataset_intake.py inspects a dataset and checks whether the files look compatible with the current PPG pipeline.
-
-dataset_standardizer.py converts compatible PPG files into a standard format.
-
-preprocess_ppg.py cleans and filters standardized PPG signals.
-
-standardized_pipeline.py runs segmentation, quality checks, feature extraction, and baseline model training.
-
-active_experiment_report.py generates a report for the active dataset run.
-
-check_evaluation_protocol.py explains whether the current results are a real biometric evaluation or only a sanity check.
+This result is more realistic than the segment-level baseline. It shows that cross-session PPG authentication is significantly harder, which is an important finding for the project.
 
 ## Running the agent
 
-Set the active dataset in .env:
+Create a `.env` file with the active dataset path and model settings. Example:
 
+```env
 LLM_PROVIDER=ollama
 OLLAMA_MODEL=qwen2.5:1.5b
+OLLAMA_URL=http://localhost:11434/api/chat
 PLANNING_MODE=ai
-ACTIVE_DATASET_DIR=data_private/incoming/example_dataset
+ACTIVE_DATASET_DIR=data_private/arfina_processed/data
+```
 
 Then run:
 
-python3 real_ppg/workflow_agent_controller.py
+```bash
+python real_ppg/workflow_agent_controller.py
+```
 
-Example prompts:
+Useful agent commands include:
 
-inspect the active dataset
-check if this dataset is compatible
-create a manifest
-standardize the dataset
-run the full active pipeline
-generate the experiment report
-what should I do next?
+```text
+status
+inspect-active
+standardize
+preprocess-active
+run-active
+vital-signs
+authentication
+experiment-report
+```
 
-## Notes
+## Seeing Red workflow
 
-Private data and outputs are not committed to GitHub.
+The Seeing Red dataset starts as smartphone videos. The extraction script converts each video into a PPG CSV file.
 
-Ignored local folders include:
+```bash
+python scripts/extract_seeing_red_ppg.py \
+  --videos-root "../seeing-red/data/videos" \
+  --output-root data_private/seeing_red_extracted/data \
+  --metadata-path data_private/seeing_red_extracted/metadata.csv \
+  --overwrite
+```
 
+The extracted files can then be renamed into an agent-ready structure and processed by the main pipeline.
+
+After feature extraction, a cross-session split can be created with:
+
+```bash
+python scripts/create_cross_session_split.py \
+  --pipeline-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline \
+  --output-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline_cross_session
+```
+
+Then authentication can be evaluated with:
+
+```bash
+python real_ppg/authentication_evaluation.py \
+  --pipeline-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline_cross_session
+```
+
+## Data and output folders
+
+Private datasets and generated outputs are not included in this repository.
+
+Recommended local-only folders:
+
+```text
 data_private/
 outputs_private/
-reference_private/
-venv/
-.env
+```
 
-## Current limitation
+These folders should stay out of version control.
 
-The pipeline can run end to end, but the model accuracy should not automatically be treated as a final biometric authentication result.
+## Important limitations
 
-If segments from the same recording appear in both train and test sets, the result can be too optimistic. A stronger evaluation needs a better subject/session split or separate recording sessions.
+The pipeline can run authentication-style evaluation, but the strength of the claim depends on the dataset split.
+
+A random segment split can show whether the model separates subjects inside a dataset, but it does not prove real cross-session authentication.
+
+A cross-session split is stronger because the model trains on one set of recordings and tests on different recordings from the same subjects.
+
+Even cross-session results are not final real-world validation. More data, different devices, different days, and different conditions would be needed before making strong deployment claims.
+
+## Project status
+
+This repository is a professor-facing prototype. The main workflow is functional, and the current results show both the promise and the difficulty of PPG-based authentication.
