@@ -58,6 +58,18 @@ AVAILABLE_TOOLS = {
         "function": tools.evaluate_active_authentication,
         "description": "Run authentication-style PPG verification using genuine and impostor trials, then report FAR, FRR, EER, AUC, and dataset limitations.",
     },
+    "create_active_three_way_split": {
+        "function": tools.create_active_three_way_split,
+        "description": "Create a 60/20/20 train/test/validation split for the active PPG pipeline outputs.",
+    },
+    "run_active_train_pipeline": {
+        "function": tools.run_active_train_pipeline,
+        "description": "Train multiple models on the 60% train split and compare them on the 20% test split.",
+    },
+    "run_active_validation_pipeline": {
+        "function": tools.run_active_validation_pipeline,
+        "description": "Evaluate the saved best model on the untouched final 20% validation split without retraining.",
+    },
     "generate_active_experiment_report": {
         "function": tools.generate_active_experiment_report,
         "description": "Generate one Markdown report summarizing the active dataset experiment, including preprocessing, segmentation, quality, features, model comparison, best model, accuracy, and limitations.",
@@ -696,6 +708,12 @@ def handle_direct_command(command, verbose):
         "vital-signs": "extract_active_vital_signs",
 
         "authentication": "evaluate_active_authentication",
+
+        "three-way-split": "create_active_three_way_split",
+        "split-60-20-20": "create_active_three_way_split",
+
+        "train-pipeline": "run_active_train_pipeline",
+        "validation-pipeline": "run_active_validation_pipeline",
 
         "experiment-report": "generate_active_experiment_report",
         "active-report": "generate_active_experiment_report",

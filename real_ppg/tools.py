@@ -1,6 +1,8 @@
 from pathlib import Path
 import json
 import os
+import contextlib
+import io
 import re
 import subprocess
 import sys
@@ -18,6 +20,21 @@ try:
     from real_ppg.authentication_evaluation import run_authentication_evaluation
 except ImportError:
     from authentication_evaluation import run_authentication_evaluation
+
+try:
+    from scripts.create_three_way_split import create_three_way_split
+except ImportError:
+    from create_three_way_split import create_three_way_split
+
+try:
+    from real_ppg.train_pipeline import run_train_pipeline
+except ImportError:
+    from train_pipeline import run_train_pipeline
+
+try:
+    from real_ppg.validation_pipeline import run_validation_pipeline
+except ImportError:
+    from validation_pipeline import run_validation_pipeline
 
 def load_env_file_for_tools():
     env_path = PROJECT_ROOT / ".env"
@@ -318,6 +335,115 @@ def evaluate_active_authentication():
     result = run_authentication_evaluation(
         pipeline_root=pipeline_root,
     )
+
+    return result
+
+
+def create_active_three_way_split():
+    active_run_dir = get_active_run_dir()
+    pipeline_root = active_run_dir / "pipeline"
+    output_root = active_run_dir / "pipeline_60_20_20"
+
+    feature_table_path = pipeline_root / "ppg_segment_features.csv"
+
+    if not feature_table_path.exists():
+        return {
+            "success": False,
+            "message": "Missing ppg_segment_features.csv. Run the full active pipeline before creating the 60/20/20 split.",
+            "pipeline_root": relative_path(pipeline_root),
+            "expected_feature_table": relative_path(feature_table_path),
+        }
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = create_three_way_split(
+            pipeline_root=pipeline_root,
+            output_root=output_root,
+            mode="auto",
+            seed=42,
+        )
+
+    if result.get("success"):
+        result["message"] = (
+            "60/20/20 split completed. "
+            f"Train: {result.get('train_rows')} rows ({result.get('train_percent')}), "
+            f"test: {result.get('test_rows')} rows ({result.get('test_percent')}), "
+            f"validation: {result.get('validation_rows')} rows ({result.get('validation_percent')})."
+        )
+
+    return result
+
+
+def run_active_train_pipeline():
+    active_run_dir = get_active_run_dir()
+    split_root = active_run_dir / "pipeline_60_20_20"
+    output_dir = active_run_dir / "train_pipeline"
+
+    train_features_path = split_root / "splits" / "train_features.csv"
+    test_features_path = split_root / "splits" / "test_features.csv"
+
+    if not train_features_path.exists() or not test_features_path.exists():
+        return {
+            "success": False,
+            "message": "Missing 60/20/20 train/test splits. Run three-way-split before the train pipeline.",
+            "train_features_path": relative_path(train_features_path),
+            "test_features_path": relative_path(test_features_path),
+        }
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = run_train_pipeline(
+            split_root=split_root,
+            output_dir=output_dir,
+        )
+
+    if result.get("success"):
+        result["message"] = (
+            "Training pipeline completed. "
+            f"Best model: {result.get('best_model')}. "
+            f"Train accuracy: {result.get('best_train_accuracy')}. "
+            f"Test accuracy: {result.get('best_test_accuracy')}."
+        )
+
+    return result
+
+
+def run_active_validation_pipeline():
+    active_run_dir = get_active_run_dir()
+    split_root = active_run_dir / "pipeline_60_20_20"
+    train_output_dir = active_run_dir / "train_pipeline"
+    output_dir = active_run_dir / "validation_pipeline"
+
+    validation_features_path = split_root / "splits" / "validation_features.csv"
+    best_model_path = train_output_dir / "best_model.joblib"
+    feature_schema_path = train_output_dir / "feature_schema.json"
+
+    if not validation_features_path.exists():
+        return {
+            "success": False,
+            "message": "Missing validation split. Run three-way-split before the validation pipeline.",
+            "validation_features_path": relative_path(validation_features_path),
+        }
+
+    if not best_model_path.exists() or not feature_schema_path.exists():
+        return {
+            "success": False,
+            "message": "Missing trained model artifacts. Run train-pipeline before validation-pipeline.",
+            "best_model_path": relative_path(best_model_path),
+            "feature_schema_path": relative_path(feature_schema_path),
+        }
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = run_validation_pipeline(
+            split_root=split_root,
+            train_output_dir=train_output_dir,
+            output_dir=output_dir,
+        )
+
+    if result.get("success"):
+        result["message"] = (
+            "Validation pipeline completed. "
+            f"Best model: {result.get('best_model_name')}. "
+            f"Validation accuracy: {result.get('validation_accuracy')}."
+        )
 
     return result
 
