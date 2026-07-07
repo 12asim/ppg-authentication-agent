@@ -1,29 +1,49 @@
-# AI-guided PPG processing and authentication pipeline
+# AI Agent for PPG Signal Processing and Authentication
 
-This repository contains a prototype AI-guided workflow for processing photoplethysmography (PPG) data. The project is designed around an end-to-end pipeline: load PPG data, standardize file formats, preprocess signals, segment recordings, extract features and vital signs, compare machine learning models, run authentication-style evaluation, and generate reports.
+This repository contains a prototype AI-guided workflow for processing photoplethysmography (PPG) data. The project is designed as an end-to-end pipeline that can load PPG data, standardize file formats, preprocess signals, segment recordings, check signal quality, extract features, estimate vital-sign information, compare machine learning models, evaluate authentication-style performance, and generate reports.
 
-The current prototype supports two types of evaluation:
+The main goal is not only to train a model, but to build a repeatable workflow that can process PPG data and clearly report what the results do and do not prove.
 
-1. A same-session baseline using the Arfina processed PPG dataset.
-2. A cross-session evaluation using the public Seeing Red dataset.
+## Project overview
 
-The goal is not only to get high accuracy, but to make the pipeline honest about what each result means. The system reports when an experiment is only a segment-level baseline and when it is a stronger cross-session evaluation.
+The workflow follows this structure:
+
+1. Load PPG files from the active dataset folder.
+2. Standardize different input files into a consistent format.
+3. Preprocess the PPG signal.
+4. Segment recordings into analysis windows.
+5. Check segment quality.
+6. Extract baseline PPG features.
+7. Estimate vital-sign information from pulse peaks.
+8. Compare multiple machine learning models.
+9. Evaluate authentication-style performance.
+10. Generate reports and limitation notes.
+
+The project also includes a train/test/validation workflow:
+
+- 60% training split: used to train models.
+- 20% test split: used to compare models and select the best one.
+- 20% validation split: held out until the final validation pipeline, then used without retraining or tuning.
 
 ## Current capabilities
 
-- Dataset intake and standardization for CSV-based PPG files
+- Dataset intake for CSV-based PPG files
+- PPG standardization
 - PPG preprocessing and segmentation
 - Segment quality checks
 - Baseline feature extraction
 - Vital-sign extraction from PPG segments
 - Model comparison across multiple algorithms
-- Authentication-style evaluation with genuine and impostor trials
+- Authentication-style evaluation using genuine and impostor trials
 - FAR, FRR, EER, and AUC reporting
-- Cross-session train/test splitting
-- Limitation reporting for authentication claims
+- 60/20/20 train/test/validation splitting
+- Separate training and validation pipelines
 - Agent controller for running workflow tools
+- Report generation and limitation reporting
 
-## Models currently compared
+## Models compared
+
+The pipeline currently compares:
 
 - Random Forest
 - Logistic Regression
@@ -32,40 +52,73 @@ The goal is not only to get high accuracy, but to make the pipeline honest about
 - K-Nearest Neighbors
 - Decision Tree
 
-## Main results so far
+## Main dataset used
 
-### Arfina processed PPG dataset
+The current primary dataset is the processed PPG dataset provided by Arfina. The dataset contains 46 subjects and one detected session label.
 
-The pipeline successfully processes the Arfina dataset and compares multiple models.
+Because this dataset has one session per subject, the current 60/20/20 workflow should be interpreted as segment-level validation. The validation rows are held out from training and model selection, but they are still segments from the same overall recording/session structure. This means the result is useful as a held-out segment-level evaluation, but it should not be described as proof of cross-session or different-day generalization.
 
-- Subjects: 46
-- Good vital-sign segments: 459
-- Best identification model: Decision Tree
-- Best held-out segment accuracy: 0.89899
-- Authentication-style baseline best model: Random Forest
-- Authentication-style baseline EER: 0.02076
-- Authentication-style baseline AUC: 0.99798
+## Current 60/20/20 workflow result
 
-This result should be interpreted as a segment-level baseline because the detected dataset structure contains one session label.
+The 60/20/20 split was created from the Arfina processed PPG feature table.
 
-### Seeing Red cross-session dataset
+- Total feature rows: 495
+- Train rows: 298
+- Test rows: 95
+- Validation rows: 102
+- Train subjects: 46
+- Test subjects: 45
+- Validation subjects: 46
 
-The pipeline was also tested on the public Seeing Red dataset. The videos were converted into PPG CSV files, then split so that train and test data do not share the same subject-session recordings.
+The training pipeline trains multiple models on the 60% training split and compares them on the 20% test split.
 
-- Subjects: 14
-- Recordings: 128
-- Train feature rows: 454
-- Test feature rows: 56
-- Subject-session overlap between train and test: none
-- Best cross-session authentication model: Random Forest
-- Cross-session EER: 0.33722
-- Cross-session AUC: 0.74284
+Current best model:
 
-This result is more realistic than the segment-level baseline. It shows that cross-session PPG authentication is significantly harder, which is an important finding for the project.
+- Best model: Random Forest
+- Train accuracy: 1.00000
+- Test accuracy: 0.93684
+- Generalization gap: 0.06316
+
+The validation pipeline then loads the saved best model and evaluates it on the final untouched 20% validation split. It does not train or tune any model during validation.
+
+- Validation accuracy: 0.89216
+
+## Vital-sign extraction
+
+The vital-sign module estimates physiological information from segmented PPG signals. It detects pulse peaks, estimates heart rate, calculates pulse-interval features, and flags low-quality segments.
+
+The current vital-sign workflow reports:
+
+- Total analyzed segments: 495
+- Strict good segments: 459
+- Warning segments: 36
+- Failed segments: 0
+- Mean heart rate across strict good segments: about 83.04 bpm
+- Median heart rate across strict good segments: about 82.62 bpm
+
+These values are research pipeline outputs, not medical-grade measurements.
+
+## Authentication-style evaluation
+
+The authentication evaluation simulates a login-style task. A PPG segment claims an identity, and the model gives a score for whether that claim should be accepted or rejected.
+
+The system creates:
+
+- Genuine trials, where the claimed identity matches the true subject.
+- Impostor trials, where the claimed identity does not match the true subject.
+
+It then reports metrics such as:
+
+- FAR: false accept rate
+- FRR: false reject rate
+- EER: equal error rate
+- AUC: area under the ROC curve
 
 ## Running the agent
 
-Create a `.env` file with the active dataset path and model settings. Example:
+Create a local `.env` file. Private API keys and data paths should not be committed.
+
+Example:
 
 ```env
 LLM_PROVIDER=ollama
@@ -73,75 +126,3 @@ OLLAMA_MODEL=qwen2.5:1.5b
 OLLAMA_URL=http://localhost:11434/api/chat
 PLANNING_MODE=ai
 ACTIVE_DATASET_DIR=data_private/arfina_processed/data
-```
-
-Then run:
-
-```bash
-python real_ppg/workflow_agent_controller.py
-```
-
-Useful agent commands include:
-
-```text
-status
-inspect-active
-standardize
-preprocess-active
-run-active
-vital-signs
-authentication
-experiment-report
-```
-
-## Seeing Red workflow
-
-The Seeing Red dataset starts as smartphone videos. The extraction script converts each video into a PPG CSV file.
-
-```bash
-python scripts/extract_seeing_red_ppg.py \
-  --videos-root "../seeing-red/data/videos" \
-  --output-root data_private/seeing_red_extracted/data \
-  --metadata-path data_private/seeing_red_extracted/metadata.csv \
-  --overwrite
-```
-
-The extracted files can then be renamed into an agent-ready structure and processed by the main pipeline.
-
-After feature extraction, a cross-session split can be created with:
-
-```bash
-python scripts/create_cross_session_split.py \
-  --pipeline-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline \
-  --output-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline_cross_session
-```
-
-Then authentication can be evaluated with:
-
-```bash
-python real_ppg/authentication_evaluation.py \
-  --pipeline-root outputs_private/active_runs/seeing_red_agent_ready_data/pipeline_cross_session
-```
-
-## Data and output folders
-
-Private datasets and generated outputs are not included in this repository.
-
-Recommended local-only folders:
-
-```text
-data_private/
-outputs_private/
-```
-
-These folders should stay out of version control.
-
-## Important limitations
-
-The pipeline can run authentication-style evaluation, but the strength of the claim depends on the dataset split.
-
-A random segment split can show whether the model separates subjects inside a dataset, but it does not prove real cross-session authentication.
-
-A cross-session split is stronger because the model trains on one set of recordings and tests on different recordings from the same subjects.
-
-Even cross-session results are not final real-world validation. More data, different devices, different days, and different conditions would be needed before making strong deployment claims.
