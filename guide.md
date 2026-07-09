@@ -101,20 +101,3 @@ Split: 305 train, 102 test, 103 validation
 Best model: Random Forest
 Test accuracy: 0.61765
 Validation accuracy: 0.78641
-
-
-11. Important thing to say
-
-The full project has two stages. First, run-active converts PPG data into feature rows. Then the 60/20/20 workflow splits those feature rows, trains models, selects the best model on the test set, and validates it on the final untouched validation set.
-
-
-12. If he asks for details
-
-show arfina report
-
-show seeing red report
-
-
-13. End
-
-quit
