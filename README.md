@@ -1,221 +1,133 @@
-# AI Agent for PPG Signal Processing and Authentication
+# ML Agent Pipeline
 
-This repository contains a prototype AI-guided workflow for processing photoplethysmography (PPG) data. The project is designed as an end-to-end pipeline that can load PPG files, standardize file formats, preprocess signals, segment recordings, check signal quality, extract features, estimate vital-sign information, compare machine learning models, evaluate authentication-style performance, and generate reports.
+This project is an AI agent for running a PPG machine learning pipeline.
 
-The main goal is not only to train a model, but to build a repeatable workflow that can process PPG data and clearly report what the results do and do not prove.
+My goal is to create an AI agent that can decide which tools to use to process a dataset.
 
-## Project overview
+The AI does not directly process the data by itself. Instead, it acts as the planner. It looks at the user request, the current dataset state, and the available tools. Then it chooses the workflow steps. Python executes the selected tools.
 
-The workflow follows this structure:
+## Current goal
 
-1. Load PPG files from the active dataset folder.
-2. Standardize different input files into a consistent format.
-3. Preprocess the PPG signal.
-4. Segment recordings into analysis windows.
-5. Check segment quality.
-6. Extract baseline PPG features.
-7. Estimate vital-sign information from pulse peaks.
-8. Compare multiple machine learning models.
-9. Evaluate authentication-style performance.
-10. Generate reports and limitation notes.
+The current pipeline focuses on PPG data.
 
-The project also includes a train/test/validation workflow:
+The agent can take an active dataset folder and move it through the workflow:
 
-- 60% training split: used to train models.
-- 20% test split: used to compare models and select the best one.
-- 20% validation split: held out until the final validation pipeline, then used without retraining or tuning.
+inspect dataset
+→ check compatibility
+→ create manifest
+→ standardize files
+→ preprocess PPG
+→ segment signals
+→ quality check segments
+→ extract features
+→ train baseline models
+→ generate report
 
-## Main agent workflow
+## How the agent works
 
-Run the agent:
+The project has two main parts:
 
-```bash
-python -m real_ppg.workflow_agent_controller
-```
+AI planner
+Python tools
 
-Then use these final workflow commands:
+The AI planner chooses what should happen next.
 
-```text
-three-way-split
-train-pipeline
-validation-pipeline
-```
+The Python tools do the actual work, such as reading files, cleaning data, running preprocessing, training models, and writing reports.
 
-These commands create the 60/20/20 split, train models on the 60% training split, compare them on the 20% test split, and validate the saved best model on the final untouched 20% validation split.
+The agent saves decision logs so I can see what the AI selected and why.
 
-## Current capabilities
+## Active tools
 
-- Dataset intake for CSV-based PPG files
-- PPG standardization
-- PPG preprocessing and segmentation
-- Segment quality checks
-- Baseline feature extraction
-- Vital-sign extraction from PPG segments
-- Model comparison across multiple algorithms
-- Authentication-style evaluation using genuine and impostor trials
-- FAR, FRR, EER, and AUC reporting
-- 60/20/20 train/test/validation splitting
-- Separate training and validation pipelines
-- Agent controller for running workflow tools
-- Report generation and limitation reporting
+The current active tools are:
 
-## Models compared
+inspect_active_dataset
+check_active_dataset_compatibility
+generate_active_dataset_intake_report
+generate_active_dataset_manifest
+standardize_active_dataset
+preprocess_standardized_active_dataset
+run_standardized_active_full_pipeline
+generate_active_experiment_report
+check_evaluation_protocol
+list_expected_outputs
+get_pipeline_status
+recommend_next_step
 
-The pipeline currently compares:
+## Project structure
 
-- Random Forest
-- Logistic Regression
-- Linear Discriminant Analysis
-- Support Vector Machine
-- K-Nearest Neighbors
-- Decision Tree
+ml-agent-pipeline/
+│
+├── real_ppg/
+│   ├── workflow_agent_controller.py
+│   ├── tools.py
+│   ├── dataset_intake.py
+│   ├── dataset_standardizer.py
+│   ├── preprocess_ppg.py
+│   ├── standardized_pipeline.py
+│   ├── active_experiment_report.py
+│   └── check_evaluation_protocol.py
+│
+├── docs/
+├── archive/
+├── README.md
+├── requirements.txt
+└── .gitignore
 
-## Main dataset used
+## Important files
 
-The current primary dataset is the processed PPG dataset provided by Arfina. The dataset contains 46 subjects and one detected session label.
+workflow_agent_controller.py is the main agent entry point.
 
-Because this dataset has one session per subject, the current 60/20/20 workflow should be interpreted as segment-level validation. The validation rows are held out from training and model selection, but they are still segments from the same overall recording/session structure. This means the result is useful as a held-out segment-level evaluation, but it should not be described as proof of cross-session or different-day generalization.
+tools.py is the tool registry. It exposes the safe tools that the AI planner can choose from.
 
-## Current 60/20/20 workflow result
+dataset_intake.py inspects a dataset and checks whether the files look compatible with the current PPG pipeline.
 
-The 60/20/20 split was created from the Arfina processed PPG feature table.
+dataset_standardizer.py converts compatible PPG files into a standard format.
 
-- Total feature rows: 495
-- Train rows: 298
-- Test rows: 95
-- Validation rows: 102
-- Train subjects: 46
-- Test subjects: 45
-- Validation subjects: 46
+preprocess_ppg.py cleans and filters standardized PPG signals.
 
-The training pipeline trains multiple models on the 60% training split and compares them on the 20% test split.
+standardized_pipeline.py runs segmentation, quality checks, feature extraction, and baseline model training.
 
-Current best model:
+active_experiment_report.py generates a report for the active dataset run.
 
-- Best model: Random Forest
-- Train accuracy: 1.00000
-- Test accuracy: 0.93684
-- Generalization gap: 0.06316
+check_evaluation_protocol.py explains whether the current results are a real biometric evaluation or only a sanity check.
 
-The validation pipeline then loads the saved best model and evaluates it on the final untouched 20% validation split. It does not train or tune any model during validation.
+## Running the agent
 
-- Validation accuracy: 0.89216
+Set the active dataset in .env:
 
-## Vital-sign extraction
-
-The vital-sign module estimates physiological information from segmented PPG signals. It detects pulse peaks, estimates heart rate, calculates pulse-interval features, and flags low-quality segments.
-
-The current vital-sign workflow reports:
-
-- Total analyzed segments: 495
-- Strict good segments: 459
-- Warning segments: 36
-- Failed segments: 0
-- Mean heart rate across strict good segments: about 83.04 bpm
-- Median heart rate across strict good segments: about 82.62 bpm
-
-These values are research pipeline outputs, not medical-grade measurements.
-
-## Authentication-style evaluation
-
-The authentication evaluation simulates a login-style task. A PPG segment claims an identity, and the model gives a score for whether that claim should be accepted or rejected.
-
-The system creates:
-
-- Genuine trials, where the claimed identity matches the true subject.
-- Impostor trials, where the claimed identity does not match the true subject.
-
-It then reports metrics such as:
-
-- FAR: false accept rate
-- FRR: false reject rate
-- EER: equal error rate
-- AUC: area under the ROC curve
-
-## Setup
-
-Create a local `.env` file. Private API keys and data paths should not be committed.
-
-Example:
-
-```env
 LLM_PROVIDER=ollama
 OLLAMA_MODEL=qwen2.5:1.5b
-OLLAMA_URL=http://localhost:11434/api/chat
 PLANNING_MODE=ai
-ACTIVE_DATASET_DIR=data_private/arfina_processed/data
-```
+ACTIVE_DATASET_DIR=data_private/incoming/example_dataset
 
-Install dependencies:
+Then run:
 
-```bash
-python -m pip install -r requirements.txt
-```
+python3 real_ppg/workflow_agent_controller.py
 
-## Advanced agent commands
+Example prompts:
 
-These commands are useful for debugging or running individual stages:
+inspect the active dataset
+check if this dataset is compatible
+create a manifest
+standardize the dataset
+run the full active pipeline
+generate the experiment report
+what should I do next?
 
-```text
-status
-inspect-active
-manifest
-standardize
-preprocess-active
-run-active
-vital-signs
-authentication
-experiment-report
-```
+## Notes
 
-## Manual 60/20/20 workflow commands
+Private data and outputs are not committed to GitHub.
 
-The agent commands above are recommended for normal use. The manual commands below are kept for debugging and reproducibility.
+Ignored local folders include:
 
-Create the 60/20/20 split:
-
-```bash
-python scripts/create_three_way_split.py \
-  --pipeline-root outputs_private/active_runs/arfina_processed_data/pipeline \
-  --output-root outputs_private/active_runs/arfina_processed_data/pipeline_60_20_20 \
-  --mode auto \
-  --seed 42
-```
-
-Run the training pipeline:
-
-```bash
-python real_ppg/train_pipeline.py \
-  --split-root outputs_private/active_runs/arfina_processed_data/pipeline_60_20_20 \
-  --output-dir outputs_private/active_runs/arfina_processed_data/train_pipeline
-```
-
-Run the validation pipeline:
-
-```bash
-python real_ppg/validation_pipeline.py \
-  --split-root outputs_private/active_runs/arfina_processed_data/pipeline_60_20_20 \
-  --train-output-dir outputs_private/active_runs/arfina_processed_data/train_pipeline \
-  --output-dir outputs_private/active_runs/arfina_processed_data/validation_pipeline
-```
-
-## Output folders
-
-Private datasets and generated outputs are not included in this repository.
-
-Recommended local-only folders:
-
-```text
 data_private/
 outputs_private/
-```
+reference_private/
+venv/
+.env
 
-These folders should stay out of version control.
+## Current limitation
 
-## Important limitations
+The pipeline can run end to end, but the model accuracy should not automatically be treated as a final biometric authentication result.
 
-The strength of an authentication result depends on the dataset split.
-
-For the Arfina processed PPG dataset, the current 60/20/20 workflow uses held-out segments. The final 20% validation set was not used during training or model selection, but the dataset has one detected session per subject. Therefore, this is segment-level validation, not cross-session validation.
-
-A stronger cross-session evaluation would require multiple recordings or sessions per subject, such as recordings collected on different days or under different conditions.
+If segments from the same recording appear in both train and test sets, the result can be too optimistic. A stronger evaluation needs a better subject/session split or separate recording sessions.

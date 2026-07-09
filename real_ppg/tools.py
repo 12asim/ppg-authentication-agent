@@ -339,6 +339,61 @@ def evaluate_active_authentication():
     return result
 
 
+
+def set_active_dataset(dataset_name):
+    dataset_options = {
+        "arfina": "data_private/arfina_processed/data",
+        "seeing_red": "data_private/seeing_red_agent_ready/data",
+    }
+
+    normalized_name = str(dataset_name).strip().lower().replace("-", "_").replace(" ", "_")
+
+    if normalized_name not in dataset_options:
+        return {
+            "success": False,
+            "message": f"Unknown dataset '{dataset_name}'. Available datasets: arfina, seeing_red.",
+            "available_datasets": sorted(dataset_options.keys()),
+        }
+
+    dataset_path = dataset_options[normalized_name]
+    os.environ["ACTIVE_DATASET_DIR"] = dataset_path
+
+    env_path = Path(".env")
+    lines = []
+    if env_path.exists():
+        lines = env_path.read_text().splitlines()
+
+    updated_lines = []
+    replaced = False
+
+    for line in lines:
+        if line.startswith("ACTIVE_DATASET_DIR="):
+            updated_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+            replaced = True
+        else:
+            updated_lines.append(line)
+
+    if not replaced:
+        updated_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+
+    env_path.write_text("\n".join(updated_lines).rstrip() + "\n")
+
+    return {
+        "success": True,
+        "message": f"Active dataset set to {normalized_name}: {dataset_path}",
+        "dataset_name": normalized_name,
+        "active_dataset_dir": dataset_path,
+    }
+
+
+def use_arfina_dataset():
+    return set_active_dataset("arfina")
+
+
+def use_seeing_red_dataset():
+    return set_active_dataset("seeing_red")
+
+
 def create_active_three_way_split():
     active_run_dir = get_active_run_dir()
     pipeline_root = active_run_dir / "pipeline"

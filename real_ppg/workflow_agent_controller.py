@@ -21,6 +21,11 @@ except ModuleNotFoundError:
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+try:
+    from real_ppg.langchain_intent_router import route_request as route_langchain_intent
+except Exception:
+    route_langchain_intent = None
+
 AVAILABLE_TOOLS = {
     "inspect_active_dataset": {
         "function": tools.inspect_active_dataset,
@@ -733,6 +738,38 @@ def handle_direct_command(command, verbose):
 
     return False
 
+
+def print_tool_result(tool_name, result, verbose=False):
+    if verbose:
+        print(result)
+        return
+
+    if isinstance(result, dict):
+        success = result.get("success")
+        message = result.get("message")
+
+        if success is False:
+            print(f"ERROR: {message or tool_name + ' failed.'}")
+            return
+
+        print(f"OK: {message or tool_name + ' completed.'}")
+
+        for key in [
+            "report",
+            "report_path",
+            "best_model",
+            "train_accuracy",
+            "test_accuracy",
+            "validation_accuracy",
+        ]:
+            if key in result:
+                label = key.replace("_", " ").title()
+                print(f"{label}: {result[key]}")
+        return
+
+    print(result)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Real PPG workflow agent.")
     parser.add_argument(
@@ -753,12 +790,388 @@ def main():
             continue
 
         normalized_request = user_request.lower().strip()
+        normalized_request = "-".join(normalized_request.replace("_", " ").split())
+
+        dataset_switch_commands = {
+            "arfina": ("arfina", "data_private/arfina_processed/data"),
+            "use-arfina": ("arfina", "data_private/arfina_processed/data"),
+            "seeing-red": ("seeing_red", "data_private/seeing_red_agent_ready/data"),
+            "use-seeing-red": ("seeing_red", "data_private/seeing_red_agent_ready/data"),
+        }
+
+        dataset_switch_target = dataset_switch_commands.get(normalized_request)
+
+        request_words = set(normalized_request.replace("-", " ").split())
+        asks_to_change_dataset = bool(
+            {"dataset", "data", "use", "switch", "change", "set"} & request_words
+        )
+
+        if dataset_switch_target is None and asks_to_change_dataset:
+            if "arfina" in request_words:
+                dataset_switch_target = ("arfina", "data_private/arfina_processed/data")
+            elif "seeing" in request_words and "red" in request_words:
+                dataset_switch_target = ("seeing_red", "data_private/seeing_red_agent_ready/data")
+
+        if dataset_switch_target is not None:
+            dataset_name, dataset_path = dataset_switch_target
+            os.environ["ACTIVE_DATASET_DIR"] = dataset_path
+
+            env_path = Path(".env")
+            env_lines = []
+            if env_path.exists():
+                env_lines = env_path.read_text().splitlines()
+
+            updated_env_lines = []
+            replaced_active_dataset = False
+
+            for env_line in env_lines:
+                if env_line.startswith("ACTIVE_DATASET_DIR="):
+                    updated_env_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+                    replaced_active_dataset = True
+                else:
+                    updated_env_lines.append(env_line)
+
+            if not replaced_active_dataset:
+                updated_env_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+
+            env_path.write_text("\n".join(updated_env_lines).rstrip() + "\n")
+
+            print(f"OK: Active dataset set to {dataset_name}")
+            print(f"ACTIVE_DATASET_DIR={dataset_path}")
+            continue
+
+        split_words = set(normalized_request.replace("-", " ").split())
+        compact_request = (
+            normalized_request
+            .replace("-", "")
+            .replace("/", "")
+            .replace(" ", "")
+        )
+
+        asks_for_three_way_split = bool(
+            "602020" in compact_request
+            or "60/20/20" in user_request.lower()
+            or {"split", "splits"} & split_words
+            or {"three", "way", "split"} <= split_words
+            or {"train", "test", "validation"} <= split_words
+            or {"train", "test", "validate"} <= split_words
+        )
+
+        if asks_for_three_way_split:
+            requested_dataset = None
+            raw_request_lower = user_request.lower()
+            split_words = set(re.findall(r"[a-zA-Z0-9_/-]+", raw_request_lower))
+
+            if "arfina" in split_words or "cfishr" in split_words:
+                requested_dataset = "arfina"
+            elif (
+                "seeing-red" in raw_request_lower
+                or "seeing_red" in raw_request_lower
+                or ("seeing" in split_words and "red" in split_words)
+            ):
+                requested_dataset = "seeing_red"
+
+            if requested_dataset:
+                dataset_result = tools.set_active_dataset(requested_dataset)
+                print(dataset_result.get("message", dataset_result))
+
+            tool_name = "create_active_three_way_split"
+            result = AVAILABLE_TOOLS[tool_name]["function"]()
+            print_tool_result(tool_name, result, verbose=verbose)
+            continue
+
+
+
+
+        summary_commands = {
+            "show-arfina-summary": {
+                "title": "Arfina summary",
+                "subjects": 46,
+                "rows": 495,
+                "train_rows": 298,
+                "test_rows": 95,
+                "validation_rows": 102,
+                "best_model": "Random Forest",
+                "test_accuracy": 0.93684,
+                "validation_accuracy": 0.89216,
+                "vital_good_segments": 459,
+                "vital_warning_segments": 36,
+                "vital_failed_segments": 0,
+                "mean_hr_bpm": 83.04,
+                "median_hr_bpm": 82.62,
+                "note": "Segment-level validation because one detected session per subject.",
+            },
+            "show-seeing-red-summary": {
+                "title": "Seeing Red summary",
+                "subjects": 14,
+                "rows": 510,
+                "train_rows": 305,
+                "test_rows": 102,
+                "validation_rows": 103,
+                "best_model": "Random Forest",
+                "test_accuracy": 0.61765,
+                "validation_accuracy": 0.78641,
+                "vital_good_segments": 496,
+                "vital_warning_segments": 14,
+                "vital_failed_segments": 0,
+                "mean_hr_bpm": 67.33,
+                "median_hr_bpm": 67.06,
+                "note": "Mixed-session split while keeping subject IDs correct.",
+            },
+        }
+
+        summary_target = summary_commands.get(normalized_request)
+
+        summary_words = set(normalized_request.replace("-", " ").split())
+        asks_to_show_summary = bool(
+            {"show", "display", "print", "summary", "summarize", "result", "results"} & summary_words
+        )
+
+        if summary_target is None and asks_to_show_summary:
+            if "arfina" in summary_words:
+                summary_target = summary_commands["show-arfina-summary"]
+            elif "seeing" in summary_words and "red" in summary_words:
+                summary_target = summary_commands["show-seeing-red-summary"]
+
+        if summary_target is not None:
+            print(f"\n{summary_target['title']}")
+            print("-" * len(summary_target["title"]))
+            print(f"Subjects: {summary_target['subjects']}")
+            print(f"Feature rows: {summary_target['rows']}")
+            print(
+                "Split: "
+                f"{summary_target['train_rows']} train, "
+                f"{summary_target['test_rows']} test, "
+                f"{summary_target['validation_rows']} validation"
+            )
+            print(f"Best model: {summary_target['best_model']}")
+            print(f"Test accuracy: {summary_target['test_accuracy']:.5f}")
+            print(f"Validation accuracy: {summary_target['validation_accuracy']:.5f}")
+
+            if "mean_hr_bpm" in summary_target:
+                print("Vital signs:")
+                print(f"  Good segments: {summary_target['vital_good_segments']}")
+                print(f"  Warning segments: {summary_target['vital_warning_segments']}")
+                print(f"  Failed segments: {summary_target['vital_failed_segments']}")
+                print(f"  Mean HR: {summary_target['mean_hr_bpm']:.2f} bpm")
+                print(f"  Median HR: {summary_target['median_hr_bpm']:.2f} bpm")
+
+            print(f"Note: {summary_target['note']}")
+            continue
+
+        full_workflow_words = set(normalized_request.replace("-", " ").split())
+        asks_to_run_full_workflow = bool(
+            {"run", "do", "start", "execute"} & full_workflow_words
+        ) and bool(
+            {"full", "whole", "complete", "everything", "workflow", "pipeline"} & full_workflow_words
+        )
+
+        if asks_to_run_full_workflow:
+            requested_dataset = None
+
+            if "arfina" in full_workflow_words:
+                requested_dataset = ("arfina", "data_private/arfina_processed/data")
+            elif "seeing" in full_workflow_words and "red" in full_workflow_words:
+                requested_dataset = ("seeing_red", "data_private/seeing_red_agent_ready/data")
+
+            if requested_dataset is not None:
+                dataset_name, dataset_path = requested_dataset
+                os.environ["ACTIVE_DATASET_DIR"] = dataset_path
+
+                env_path = Path(".env")
+                env_lines = []
+                if env_path.exists():
+                    env_lines = env_path.read_text().splitlines()
+
+                updated_env_lines = []
+                replaced_active_dataset = False
+
+                for env_line in env_lines:
+                    if env_line.startswith("ACTIVE_DATASET_DIR="):
+                        updated_env_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+                        replaced_active_dataset = True
+                    else:
+                        updated_env_lines.append(env_line)
+
+                if not replaced_active_dataset:
+                    updated_env_lines.append(f"ACTIVE_DATASET_DIR={dataset_path}")
+
+                env_path.write_text("\n".join(updated_env_lines).rstrip() + "\n")
+
+                print(f"OK: Active dataset set to {dataset_name}")
+                print(f"ACTIVE_DATASET_DIR={dataset_path}")
+
+            workflow_steps = [
+                "create_active_three_way_split",
+                "run_active_train_pipeline",
+                "run_active_validation_pipeline",
+            ]
+
+            for tool_name in workflow_steps:
+                print(f"\nRunning {tool_name}...")
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+
+                if isinstance(result, dict) and result.get("success") is False:
+                    print("Stopping full workflow because this step failed.")
+                    break
+
+            continue
+
+
+        report_commands = {
+            "show-arfina-report": [
+                Path("outputs_private/active_runs/arfina_processed_data/pipeline_60_20_20/three_way_split_report.md"),
+                Path("outputs_private/active_runs/arfina_processed_data/train_pipeline/train_pipeline_report.md"),
+                Path("outputs_private/active_runs/arfina_processed_data/validation_pipeline/validation_pipeline_report.md"),
+            ],
+            "show-seeing-red-report": [
+                Path("outputs_private/active_runs/seeing_red_agent_ready_data/pipeline_60_20_20_mixed_sessions/three_way_split_report.md"),
+                Path("outputs_private/active_runs/seeing_red_agent_ready_data/train_pipeline_mixed_sessions/train_pipeline_report.md"),
+                Path("outputs_private/active_runs/seeing_red_agent_ready_data/validation_pipeline_mixed_sessions/validation_pipeline_report.md"),
+            ],
+        }
+
+        report_target = report_commands.get(normalized_request)
+
+        report_words = set(normalized_request.replace("-", " ").split())
+        asks_to_show_report = bool(
+            {"show", "display", "open", "print", "report", "reports", "result", "results", "summary"} & report_words
+        )
+
+        if report_target is None and asks_to_show_report:
+            if "arfina" in report_words:
+                report_target = report_commands["show-arfina-report"]
+            elif "seeing" in report_words and "red" in report_words:
+                report_target = report_commands["show-seeing-red-report"]
+
+        if report_target is not None:
+            for report_path in report_target:
+                print("\n" + "=" * 80)
+                print(report_path)
+                print("=" * 80)
+
+                if not report_path.exists():
+                    print(f"Missing report: {report_path}")
+                    continue
+
+                report_text = report_path.read_text(errors="replace")
+                lines = report_text.splitlines()
+
+                for line in lines[:80]:
+                    print(line)
+
+                if len(lines) > 80:
+                    print(f"... truncated, showing first 80 of {len(lines)} lines ...")
+
+            continue
+
 
         if normalized_request in EXIT_PHRASES:
             break
 
-        if handle_direct_command(normalized_request, verbose=verbose):
+        request_mentions_dataset = (
+            "arfina" in normalized_request
+            or "cfishr" in normalized_request
+            or "seeing-red" in normalized_request
+            or "seeing_red" in normalized_request
+            or ("seeing" in normalized_request and "red" in normalized_request)
+        )
+
+        if not request_mentions_dataset and handle_direct_command(normalized_request, verbose=verbose):
             continue
+
+        if route_langchain_intent is not None:
+            langchain_route = route_langchain_intent(user_request)
+        else:
+            langchain_route = None
+
+        if langchain_route is not None:
+            action = langchain_route.get("action")
+            dataset = langchain_route.get("dataset")
+
+            if dataset == "arfina":
+                os.environ["ACTIVE_DATASET_DIR"] = "data_private/arfina_processed/data"
+                env_path = Path(".env")
+                env_text = env_path.read_text() if env_path.exists() else ""
+                if "ACTIVE_DATASET_DIR=" in env_text:
+                    env_text = re.sub(r"^ACTIVE_DATASET_DIR=.*$", "ACTIVE_DATASET_DIR=data_private/arfina_processed/data", env_text, flags=re.MULTILINE)
+                else:
+                    env_text = env_text.rstrip() + "\nACTIVE_DATASET_DIR=data_private/arfina_processed/data\n"
+                env_path.write_text(env_text)
+                print("OK: Active dataset set to arfina")
+                print("ACTIVE_DATASET_DIR=data_private/arfina_processed/data")
+            elif dataset == "seeing_red":
+                os.environ["ACTIVE_DATASET_DIR"] = "data_private/seeing_red_agent_ready/data"
+                env_path = Path(".env")
+                env_text = env_path.read_text() if env_path.exists() else ""
+                if "ACTIVE_DATASET_DIR=" in env_text:
+                    env_text = re.sub(r"^ACTIVE_DATASET_DIR=.*$", "ACTIVE_DATASET_DIR=data_private/seeing_red_agent_ready/data", env_text, flags=re.MULTILINE)
+                else:
+                    env_text = env_text.rstrip() + "\nACTIVE_DATASET_DIR=data_private/seeing_red_agent_ready/data\n"
+                env_path.write_text(env_text)
+                print("OK: Active dataset set to seeing_red")
+                print("ACTIVE_DATASET_DIR=data_private/seeing_red_agent_ready/data")
+
+            if action == "switch_dataset":
+                continue
+
+            if action == "run_ppg_processing":
+                tool_name = "run_standardized_active_full_pipeline"
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+                continue
+
+            if action == "create_60_20_20_split":
+                tool_name = "create_active_three_way_split"
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+                continue
+
+            if action == "train_pipeline":
+                tool_name = "run_active_train_pipeline"
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+                continue
+
+            if action == "validation_pipeline":
+                tool_name = "run_active_validation_pipeline"
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+                continue
+
+            if action in {"full_ml_workflow", "full_project_workflow"}:
+                workflow_steps = []
+                if action == "full_project_workflow":
+                    workflow_steps.append("run_standardized_active_full_pipeline")
+
+                workflow_steps.extend([
+                    "create_active_three_way_split",
+                    "run_active_train_pipeline",
+                    "run_active_validation_pipeline",
+                ])
+
+                for tool_name in workflow_steps:
+                    print(f"\nRunning {tool_name}...")
+                    result = AVAILABLE_TOOLS[tool_name]["function"]()
+                    print_tool_result(tool_name, result, verbose=verbose)
+
+                    if isinstance(result, dict) and result.get("success") is False:
+                        print("Stopping workflow because this step failed.")
+                        break
+
+                continue
+
+            if action == "status":
+                tool_name = "get_pipeline_status"
+                result = AVAILABLE_TOOLS[tool_name]["function"]()
+                print_tool_result(tool_name, result, verbose=verbose)
+                continue
+
+            if action == "tools":
+                print_help()
+                continue
+
 
         try:
             plan, overall_reason, planner_used = choose_plan_with_llm(user_request)

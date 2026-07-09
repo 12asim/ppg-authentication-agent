@@ -1,8 +1,8 @@
 numpy
-opencv-python
 pandas
-python-dotenv
-requests
-scikit-learn
 scipy
+scikit-learn
 tabulate
+langchain>=1.0
+langchain-core>=1.0
+langchain-ollama>=1.0
