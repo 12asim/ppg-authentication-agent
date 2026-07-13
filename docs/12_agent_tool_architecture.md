@@ -1,0 +1,1 @@
+The real PPG agent uses an LLM to interpret natural-language user requests and select from predefined safe pipeline tools. The LLM does not run arbitrary code. Python validates the selected tool name before executing the corresponding function. If Gemini fails, the system uses manual tool selection rather than keyword guessing.

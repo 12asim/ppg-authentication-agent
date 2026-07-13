@@ -94,19 +94,35 @@ def read_model_report_value(model_report_path, label):
 
 
 def get_best_model(model_results_df):
-    if model_results_df is None or "accuracy" not in model_results_df.columns:
+    """Return the best model from either old 80/20 or newer 60/20/20 result tables."""
+    if model_results_df is None or model_results_df.empty:
         return None, None
 
     ok_df = model_results_df.copy()
-    ok_df["accuracy"] = pd.to_numeric(ok_df["accuracy"], errors="coerce")
-    ok_df = ok_df.dropna(subset=["accuracy"])
 
-    if len(ok_df) == 0:
+    if "status" in ok_df.columns:
+        ok_df = ok_df[ok_df["status"].astype(str).str.lower() == "ok"]
+
+    if ok_df.empty:
         return None, None
 
-    best_row = ok_df.sort_values("accuracy", ascending=False).iloc[0]
+    if "test_accuracy" in ok_df.columns:
+        ok_df["test_accuracy"] = pd.to_numeric(ok_df["test_accuracy"], errors="coerce")
+        ok_df = ok_df.dropna(subset=["test_accuracy"])
+        if ok_df.empty:
+            return None, None
+        best_row = ok_df.sort_values("test_accuracy", ascending=False).iloc[0]
+        return str(best_row["model"]), clean_float(best_row["test_accuracy"], digits=6)
 
-    return str(best_row["model"]), clean_float(best_row["accuracy"], digits=6)
+    if "accuracy" in ok_df.columns:
+        ok_df["accuracy"] = pd.to_numeric(ok_df["accuracy"], errors="coerce")
+        ok_df = ok_df.dropna(subset=["accuracy"])
+        if ok_df.empty:
+            return None, None
+        best_row = ok_df.sort_values("accuracy", ascending=False).iloc[0]
+        return str(best_row["model"]), clean_float(best_row["accuracy"], digits=6)
+
+    return None, None
 
 
 def generate_active_experiment_report(
@@ -121,7 +137,18 @@ def generate_active_experiment_report(
     segment_summary_path = pipeline_root / "segment_summary.csv"
     quality_summary_path = pipeline_root / "quality_summary.csv"
     features_path = pipeline_root / "ppg_segment_features.csv"
-    model_results_path = pipeline_root / "models" / "model_results.csv"
+    # Prefer the professor-style 60/20/20 training pipeline results when available.
+    # pipeline_root is: outputs_private/active_runs/<dataset>/pipeline
+    active_run_dir = pipeline_root.parent
+    train_pipeline_model_results_path = active_run_dir / "train_pipeline" / "model_results.csv"
+    old_pipeline_model_results_path = pipeline_root / "models" / "model_results.csv"
+
+    if train_pipeline_model_results_path.exists():
+        model_results_path = train_pipeline_model_results_path
+        model_result_source = "train_pipeline_60_20_20"
+    else:
+        model_results_path = old_pipeline_model_results_path
+        model_result_source = "standardized_pipeline_80_20"
     model_report_path = pipeline_root / "models" / "model_report.md"
 
     preprocess_df = read_csv_if_exists(preprocess_summary_path)

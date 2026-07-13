@@ -838,6 +838,81 @@ def main():
 
             print(f"OK: Active dataset set to {dataset_name}")
             print(f"ACTIVE_DATASET_DIR={dataset_path}")
+
+            wants_full_project_workflow = any(
+                phrase in normalized_request
+                for phrase in [
+                    "finish whatever is missing",
+                    "whatever is missing",
+                    "anything missing",
+                    "complete anything",
+                    "complete the pipeline",
+                    "finish the pipeline",
+                    "finish workflow",
+                    "full workflow",
+                    "do everything",
+                    "run everything",
+                    "summarize",
+                    "summary",
+                    "best model",
+                    "train accuracy",
+                    "test accuracy",
+                    "validation accuracy",
+                    "limitations",
+                ]
+            )
+
+            if wants_full_project_workflow:
+                print("\nChecking pipeline status...")
+                status_result = tools.get_pipeline_status()
+                missing_steps = status_result.get("missing_steps", [])
+
+                missing_step_to_tool = {
+                    "active dataset intake report": "generate_active_dataset_intake_report",
+                    "active dataset manifest": "generate_active_dataset_manifest",
+                    "standardization": "standardize_active_dataset",
+                    "preprocessing": "preprocess_standardized_active_dataset",
+                    "full active pipeline": "run_standardized_active_full_pipeline",
+                    "vital signs by segment": "extract_active_vital_signs",
+                    "vital signs summary by subject": "extract_active_vital_signs",
+                    "vital signs report": "extract_active_vital_signs",
+                    "authentication trials": "evaluate_active_authentication",
+                    "authentication thresholds": "evaluate_active_authentication",
+                    "authentication metrics": "evaluate_active_authentication",
+                    "authentication report": "evaluate_active_authentication",
+                    "authentication limitation report": "evaluate_active_authentication",
+                    "active experiment report": "generate_active_experiment_report",
+                    "evaluation protocol check": "check_evaluation_protocol",
+                }
+
+                workflow_steps = []
+                seen_tools = set()
+
+                for missing_step in missing_steps:
+                    tool_name = missing_step_to_tool.get(missing_step)
+                    if tool_name and tool_name not in seen_tools:
+                        workflow_steps.append(tool_name)
+                        seen_tools.add(tool_name)
+
+                print(f"Missing steps: {len(missing_steps)}")
+                if workflow_steps:
+                    print("Planned tools:")
+                    for planned_tool in workflow_steps:
+                        print(f"- {planned_tool}")
+                else:
+                    print("No missing workflow outputs detected.")
+
+                for tool_name in workflow_steps:
+                    print(f"\nRunning {tool_name}...")
+                    result = AVAILABLE_TOOLS[tool_name]["function"]()
+                    print_tool_result(tool_name, result, verbose=verbose)
+
+                    if isinstance(result, dict) and result.get("success") is False:
+                        print("Stopping workflow because this step failed.")
+                        break
+
+                continue
+
             continue
 
         split_words = set(normalized_request.replace("-", " ").split())
@@ -1114,7 +1189,50 @@ def main():
                 print("ACTIVE_DATASET_DIR=data_private/seeing_red_agent_ready/data")
 
             if action == "switch_dataset":
-                continue
+                dataset_only_request = normalized_request in {
+                    "arfina",
+                    "use-arfina",
+                    "cfishr",
+                    "use-cfishr",
+                    "seeing-red",
+                    "use-seeing-red",
+                    "seeing_red",
+                    "use-seeing_red",
+                }
+
+                if dataset_only_request:
+                    continue
+
+                # Multi-intent requests such as
+                # "Use Arfina and finish whatever is missing" should not stop
+                # after switching datasets. Treat them as a full project workflow.
+                action = "full_project_workflow"
+
+            wants_full_project_workflow = any(
+                phrase in normalized_request
+                for phrase in [
+                    "finish whatever is missing",
+                    "whatever is missing",
+                    "anything missing",
+                    "complete anything",
+                    "complete the pipeline",
+                    "finish the pipeline",
+                    "finish workflow",
+                    "full workflow",
+                    "do everything",
+                    "run everything",
+                    "summarize",
+                    "summary",
+                    "best model",
+                    "train accuracy",
+                    "test accuracy",
+                    "validation accuracy",
+                    "limitations",
+                ]
+            )
+
+            if action == "run_ppg_processing" and wants_full_project_workflow:
+                action = "full_project_workflow"
 
             if action == "run_ppg_processing":
                 tool_name = "run_standardized_active_full_pipeline"
@@ -1149,6 +1267,7 @@ def main():
                     "create_active_three_way_split",
                     "run_active_train_pipeline",
                     "run_active_validation_pipeline",
+                    "generate_active_experiment_report",
                 ])
 
                 for tool_name in workflow_steps:

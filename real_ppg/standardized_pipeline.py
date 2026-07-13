@@ -540,7 +540,13 @@ def train_models(output_root, test_size=0.20):
     split_summary_df.to_csv(split_summary_path, index=False)
 
     models = {
-        "Random Forest": RandomForestClassifier(n_estimators=200, random_state=42),
+        "Random Forest": RandomForestClassifier(
+            n_estimators=200,
+            max_depth=8,
+            min_samples_split=5,
+            min_samples_leaf=3,
+            random_state=42,
+        ),
         "Logistic Regression": make_pipeline(
             StandardScaler(),
             LogisticRegression(max_iter=3000),
@@ -557,7 +563,12 @@ def train_models(output_root, test_size=0.20):
             StandardScaler(),
             KNeighborsClassifier(n_neighbors=3),
         ),
-        "Decision Tree": DecisionTreeClassifier(random_state=42),
+        "Decision Tree": DecisionTreeClassifier(
+            max_depth=6,
+            min_samples_split=5,
+            min_samples_leaf=3,
+            random_state=42,
+        ),
     }
 
     rows = []

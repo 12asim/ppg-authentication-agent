@@ -110,8 +110,10 @@ def build_models():
     return {
         "Random Forest": RandomForestClassifier(
             n_estimators=300,
+            max_depth=8,
+            min_samples_split=5,
+            min_samples_leaf=3,
             random_state=42,
-            class_weight="balanced",
         ),
         "Logistic Regression": make_pipeline(
             StandardScaler(),
@@ -138,6 +140,9 @@ def build_models():
             KNeighborsClassifier(n_neighbors=3),
         ),
         "Decision Tree": DecisionTreeClassifier(
+            max_depth=6,
+            min_samples_split=5,
+            min_samples_leaf=3,
             random_state=42,
             class_weight="balanced",
         ),
