@@ -2,8 +2,15 @@ from pathlib import Path
 import argparse
 import re
 import shutil
+import sys
 
 import pandas as pd
+
+try:
+    from real_ppg import config
+except ModuleNotFoundError:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+    from real_ppg import config
 
 
 def session_sort_key(session_value):
@@ -23,7 +30,7 @@ def find_feature_file(pipeline_root):
     candidates = []
 
     for pattern in [
-        "**/ppg_segment_features.csv",
+        f"**/{config.PPG_SEGMENT_FEATURES_FILENAME}",
         "**/*segment_features*.csv",
         "**/*features*.csv",
     ]:
@@ -37,7 +44,7 @@ def find_feature_file(pipeline_root):
         if "/splits/" in lower:
             continue
 
-        if "train_features" in lower or "test_features" in lower:
+        if config.TRAIN_FEATURES_FILENAME.removesuffix(".csv") in lower or config.TEST_FEATURES_FILENAME.removesuffix(".csv") in lower:
             continue
 
         if path.is_file():
@@ -50,7 +57,7 @@ def find_feature_file(pipeline_root):
 
     # Prefer exact common name.
     for path in clean_candidates:
-        if path.name == "ppg_segment_features.csv":
+        if path.name == config.PPG_SEGMENT_FEATURES_FILENAME:
             return path
 
     return clean_candidates[0]
@@ -74,8 +81,8 @@ def create_cross_session_split(pipeline_root, output_root):
     if output_root.exists():
         shutil.rmtree(output_root)
 
-    features_out_dir = output_root / "features"
-    splits_out_dir = output_root / "splits"
+    features_out_dir = output_root / config.FEATURES_DIR_NAME
+    splits_out_dir = output_root / config.SPLITS_DIR_NAME
 
     features_out_dir.mkdir(parents=True, exist_ok=True)
     splits_out_dir.mkdir(parents=True, exist_ok=True)
@@ -128,10 +135,10 @@ def create_cross_session_split(pipeline_root, output_root):
 
     summary_df = pd.DataFrame(summary_rows)
 
-    train_path = splits_out_dir / "train_features.csv"
-    test_path = splits_out_dir / "test_features.csv"
-    summary_path = splits_out_dir / "split_summary_by_subject.csv"
-    report_path = output_root / "cross_session_split_report.md"
+    train_path = splits_out_dir / config.TRAIN_FEATURES_FILENAME
+    test_path = splits_out_dir / config.TEST_FEATURES_FILENAME
+    summary_path = splits_out_dir / config.SPLIT_SUMMARY_BY_SUBJECT_FILENAME
+    report_path = output_root / config.CROSS_SESSION_SPLIT_REPORT_FILENAME
 
     train_features.to_csv(train_path, index=False)
     test_features.to_csv(test_path, index=False)

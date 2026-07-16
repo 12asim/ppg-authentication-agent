@@ -2,9 +2,16 @@ from pathlib import Path
 import argparse
 import json
 import re
+import sys
 
 import numpy as np
 import pandas as pd
+
+try:
+    from real_ppg import config
+except ModuleNotFoundError:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+    from real_ppg import config
 
 
 def find_feature_file(pipeline_root):
@@ -12,7 +19,7 @@ def find_feature_file(pipeline_root):
 
     candidates = []
     for pattern in [
-        "**/ppg_segment_features.csv",
+        f"**/{config.PPG_SEGMENT_FEATURES_FILENAME}",
         "**/*segment_features*.csv",
         "**/*features*.csv",
     ]:
@@ -23,7 +30,7 @@ def find_feature_file(pipeline_root):
         lower = str(path).lower()
         if "/splits/" in lower:
             continue
-        if "train_features" in lower or "test_features" in lower or "validation_features" in lower:
+        if config.TRAIN_FEATURES_FILENAME.removesuffix(".csv") in lower or config.TEST_FEATURES_FILENAME.removesuffix(".csv") in lower or config.VALIDATION_FEATURES_FILENAME.removesuffix(".csv") in lower:
             continue
         if path.is_file():
             clean.append(path)
@@ -34,7 +41,7 @@ def find_feature_file(pipeline_root):
         raise FileNotFoundError(f"No feature CSV found under {pipeline_root}")
 
     for path in clean:
-        if path.name == "ppg_segment_features.csv":
+        if path.name == config.PPG_SEGMENT_FEATURES_FILENAME:
             return path
 
     return clean[0]
@@ -63,8 +70,8 @@ def split_rows_grouped(df, seed):
         subject_df = subject_df.sample(frac=1.0, random_state=seed).reset_index(drop=True)
 
         n = len(subject_df)
-        train_end = int(round(n * 0.60))
-        test_end = train_end + int(round(n * 0.20))
+        train_end = int(round(n * config.TRAIN_RATIO))
+        test_end = train_end + int(round(n * config.TEST_RATIO))
 
         if n >= 3:
             train_end = max(1, min(train_end, n - 2))
@@ -119,8 +126,8 @@ def split_sessions_grouped(df, seed):
         rng.shuffle(sessions)
 
         n = len(sessions)
-        train_end = int(round(n * 0.60))
-        test_end = train_end + int(round(n * 0.20))
+        train_end = int(round(n * config.TRAIN_RATIO))
+        test_end = train_end + int(round(n * config.TEST_RATIO))
 
         train_end = max(1, min(train_end, n - 2))
         test_end = max(train_end + 1, min(test_end, n - 1))
@@ -187,14 +194,14 @@ def create_three_way_split(pipeline_root, output_root, mode, seed):
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
-    splits_dir = output_root / "splits"
+    splits_dir = output_root / config.SPLITS_DIR_NAME
     splits_dir.mkdir(parents=True, exist_ok=True)
 
-    train_path = splits_dir / "train_features.csv"
-    test_path = splits_dir / "test_features.csv"
-    validation_path = splits_dir / "validation_features.csv"
-    summary_path = splits_dir / "split_summary_by_subject.csv"
-    report_path = output_root / "three_way_split_report.md"
+    train_path = splits_dir / config.TRAIN_FEATURES_FILENAME
+    test_path = splits_dir / config.TEST_FEATURES_FILENAME
+    validation_path = splits_dir / config.VALIDATION_FEATURES_FILENAME
+    summary_path = splits_dir / config.SPLIT_SUMMARY_BY_SUBJECT_FILENAME
+    report_path = output_root / config.THREE_WAY_SPLIT_REPORT_FILENAME
 
     train_df.to_csv(train_path, index=False)
     test_df.to_csv(test_path, index=False)
