@@ -1,13 +1,38 @@
-__pycache__/
-*.pyc
+# Secrets and local configuration
 .env
-.venv/
-venv/
-.DS_Store
-__MACOSX/
-docs_backup/
+.env.*
+!.env.example
+
+# Private research data and outputs
 data_private/
-outputs/
-outputs_private/
-*.zip
 reference_private/
+outputs_private/
+
+# Python environments and caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build/package artifacts
+build/
+dist/
+*.egg-info/
+
+# Generated models and logs
+*.joblib
+*.pkl
+*.log
+
+# Notebook, IDE, and OS files
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo

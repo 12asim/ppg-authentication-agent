@@ -1,1 +1,0 @@
- I implemented the 60/20/20 structure you suggested. The final 20% validation data was held out and never used for training or model selection. But because Arfina’s dataset has only one session per subject, this is segment-level validation, not cross-session validation. Is that acceptable for this dataset, or should I split it another way?
