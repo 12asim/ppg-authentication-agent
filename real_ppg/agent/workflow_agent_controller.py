@@ -6,10 +6,7 @@ import re
 import urllib.error
 import urllib.request
 
-try:
-    from real_ppg import tools
-except ModuleNotFoundError:
-    import tools
+import real_ppg.tools as tools
 
 try:
     from real_ppg import config

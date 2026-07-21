@@ -25,10 +25,7 @@ except ModuleNotFoundError:
 
 
 def _inspect_active_dataset_raw():
-    try:
-        from real_ppg.reports import dataset_intake
-    except ModuleNotFoundError:
-        import dataset_intake
+    from real_ppg.reports import dataset_intake
 
     return dataset_intake.inspect_dataset_folder(
         dataset_dir=get_active_dataset_dir(),
@@ -186,10 +183,7 @@ def check_active_dataset_compatibility():
 
 
 def generate_active_dataset_intake_report():
-    try:
-        from real_ppg.reports import dataset_intake
-    except ModuleNotFoundError:
-        import dataset_intake
+    from real_ppg.reports import dataset_intake
 
     active_run_dir = get_active_run_dir()
     active_run_dir.mkdir(parents=True, exist_ok=True)
@@ -219,10 +213,7 @@ def generate_active_dataset_intake_report():
 
 
 def generate_active_dataset_manifest():
-    try:
-        from real_ppg.reports import dataset_intake
-    except ModuleNotFoundError:
-        import dataset_intake
+    from real_ppg.reports import dataset_intake
 
     active_run_dir = get_active_run_dir()
     active_run_dir.mkdir(parents=True, exist_ok=True)
@@ -252,12 +243,8 @@ def generate_active_dataset_manifest():
 
 
 def standardize_active_dataset():
-    try:
-        from real_ppg.reports import dataset_intake
-        from real_ppg.pipeline import dataset_standardizer
-    except ModuleNotFoundError:
-        import dataset_intake
-        import dataset_standardizer
+    from real_ppg.pipeline import dataset_standardizer
+    from real_ppg.reports import dataset_intake
 
     active_run_dir = get_active_run_dir()
     active_run_dir.mkdir(parents=True, exist_ok=True)

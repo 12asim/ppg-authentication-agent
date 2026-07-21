@@ -1,14 +1,7 @@
 import sys
 
-try:
-    from real_ppg.evaluation.vital_signs import extract_vital_signs
-except ImportError:
-    from vital_signs import extract_vital_signs
-
-try:
-    from real_ppg.evaluation.authentication_evaluation import run_authentication_evaluation
-except ImportError:
-    from authentication_evaluation import run_authentication_evaluation
+from real_ppg.evaluation.vital_signs import extract_vital_signs
+from real_ppg.evaluation.authentication_evaluation import run_authentication_evaluation
 
 try:
     from real_ppg import config

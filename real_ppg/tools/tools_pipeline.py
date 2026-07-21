@@ -8,15 +8,8 @@ try:
 except ImportError:
     from create_three_way_split import create_three_way_split
 
-try:
-    from real_ppg.pipeline.train_pipeline import run_train_pipeline
-except ImportError:
-    from train_pipeline import run_train_pipeline
-
-try:
-    from real_ppg.pipeline.validation_pipeline import run_validation_pipeline
-except ImportError:
-    from validation_pipeline import run_validation_pipeline
+from real_ppg.pipeline.train_pipeline import run_train_pipeline
+from real_ppg.pipeline.validation_pipeline import run_validation_pipeline
 
 try:
     from real_ppg import config

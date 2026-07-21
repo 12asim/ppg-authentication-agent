@@ -5,10 +5,7 @@ import re
 
 import pandas as pd
 
-try:
-    from real_ppg.reports import dataset_intake
-except ModuleNotFoundError:
-    import dataset_intake
+from real_ppg.reports import dataset_intake
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
