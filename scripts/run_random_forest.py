@@ -233,7 +233,7 @@ def print_summary(results: dict) -> None:
     )
 
     print_step(
-        "Model accuracy",
+        "Random Forest identification accuracy",
         {
             "best_model": training.get("best_model"),
             "training_accuracy": training.get("best_train_accuracy"),
@@ -253,9 +253,12 @@ def print_summary(results: dict) -> None:
         authentication,
         [
             ("best_model", "Model"),
-            ("best_EER", "Random Forest EER"),
-            ("best_EER_threshold", "Random Forest EER threshold"),
-            ("best_AUC", "Random Forest AUC"),
+            ("best_EER", "Authentication EER"),
+            ("best_EER_threshold", "Authentication EER threshold"),
+            ("best_FAR_at_EER", "Authentication FAR at EER"),
+            ("best_FRR_at_EER", "Authentication FRR at EER"),
+            ("best_AUC", "Authentication AUC"),
+            ("best_balanced_accuracy", "Authentication balanced accuracy"),
             ("trial_count", "Authentication trials"),
             ("limitation_level", "Limitation level"),
             ("allowed_claim", "Allowed claim"),
@@ -301,7 +304,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--split-mode",
-        choices=["auto", "session", "row"],
+        choices=["auto", "session", "row", "random", "sequential", "subject"],
         default="auto",
         help="Three-way split mode passed to the existing split implementation.",
     )

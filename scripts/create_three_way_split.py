@@ -56,8 +56,74 @@ def session_sort_key(value):
 
 
 def split_rows_grouped(df, seed):
-    rng = np.random.default_rng(seed)
+    train_parts = []
+    test_parts = []
+    validation_parts = []
+    summary_rows = []
 
+    if "subject_id" not in df.columns:
+        raise ValueError("Feature file must contain subject_id.")
+
+    recording_columns = ["subject_id"]
+    if "session_id" in df.columns:
+        recording_columns.append("session_id")
+
+    for recording_key, recording_df in df.groupby(recording_columns, sort=True):
+        sort_columns = [
+            column
+            for column in ["segment_index", "start_time"]
+            if column in recording_df.columns
+        ]
+        if sort_columns:
+            recording_df = recording_df.sort_values(sort_columns, kind="stable")
+
+        n = len(recording_df)
+        validation_rows = int(round(n * config.VALIDATION_RATIO))
+        validation_start = n - validation_rows
+        train_end = min(int(round(validation_start * 0.65)), max(0, validation_start - 1))
+        gap_index = min(train_end, validation_start)
+        test_start = min(gap_index + 1, validation_start)
+
+        train_df = recording_df.iloc[:train_end].copy()
+        test_df = recording_df.iloc[test_start:validation_start].copy()
+        validation_df = recording_df.iloc[validation_start:].copy()
+
+        train_parts.append(train_df)
+        test_parts.append(test_df)
+        validation_parts.append(validation_df)
+
+        if isinstance(recording_key, tuple):
+            subject_id, session_id = recording_key
+        else:
+            subject_id, session_id = recording_key, None
+
+        summary_rows.append(
+            {
+                "subject_id": subject_id,
+                "session_id": session_id,
+                "split_method": "sequential_by_recording_with_one_segment_gap",
+                "total_rows": n,
+                "train_rows": len(train_df),
+                "skipped_rows": int(gap_index < n),
+                "test_rows": len(test_df),
+                "validation_rows": len(validation_df),
+            }
+        )
+
+    return (
+        pd.concat(train_parts, ignore_index=True),
+        pd.concat(test_parts, ignore_index=True),
+        pd.concat(validation_parts, ignore_index=True),
+        pd.DataFrame(summary_rows),
+        "sequential_by_recording_with_one_segment_gap",
+    )
+
+
+def split_sessions_grouped(df, seed):
+    return split_rows_grouped(df, seed)
+
+
+def split_rows_randomly(df, seed):
     train_parts = []
     test_parts = []
     validation_parts = []
@@ -68,7 +134,6 @@ def split_rows_grouped(df, seed):
 
     for subject_id, subject_df in df.groupby("subject_id", sort=True):
         subject_df = subject_df.sample(frac=1.0, random_state=seed).reset_index(drop=True)
-
         n = len(subject_df)
         train_end = int(round(n * config.TRAIN_RATIO))
         test_end = train_end + int(round(n * config.TEST_RATIO))
@@ -80,15 +145,13 @@ def split_rows_grouped(df, seed):
         train_df = subject_df.iloc[:train_end].copy()
         test_df = subject_df.iloc[train_end:test_end].copy()
         validation_df = subject_df.iloc[test_end:].copy()
-
         train_parts.append(train_df)
         test_parts.append(test_df)
         validation_parts.append(validation_df)
-
         summary_rows.append(
             {
                 "subject_id": subject_id,
-                "split_method": "row_level_grouped_by_subject",
+                "split_method": "random_grouped_by_subject",
                 "total_rows": n,
                 "train_rows": len(train_df),
                 "test_rows": len(test_df),
@@ -101,70 +164,58 @@ def split_rows_grouped(df, seed):
         pd.concat(test_parts, ignore_index=True),
         pd.concat(validation_parts, ignore_index=True),
         pd.DataFrame(summary_rows),
-        "row_level_grouped_by_subject",
+        "random_grouped_by_subject",
     )
 
 
-def split_sessions_grouped(df, seed):
-    rng = np.random.default_rng(seed)
+def split_subjects_grouped(df):
+    if "subject_id" not in df.columns:
+        raise ValueError("Feature file must contain subject_id.")
 
-    train_parts = []
-    test_parts = []
-    validation_parts = []
-    summary_rows = []
+    subjects = sorted(df["subject_id"].dropna().unique(), key=session_sort_key)
+    n = len(subjects)
+    train_end = int(round(n * config.TRAIN_RATIO))
+    test_end = train_end + int(round(n * config.TEST_RATIO))
 
-    if "subject_id" not in df.columns or "session_id" not in df.columns:
-        raise ValueError("Session split requires subject_id and session_id columns.")
-
-    for subject_id, subject_df in df.groupby("subject_id", sort=True):
-        sessions = sorted(subject_df["session_id"].dropna().astype(str).unique(), key=session_sort_key)
-
-        if len(sessions) < 3:
-            return split_rows_grouped(df, seed)
-
-        sessions = list(sessions)
-        rng.shuffle(sessions)
-
-        n = len(sessions)
-        train_end = int(round(n * config.TRAIN_RATIO))
-        test_end = train_end + int(round(n * config.TEST_RATIO))
-
+    if n >= 3:
         train_end = max(1, min(train_end, n - 2))
         test_end = max(train_end + 1, min(test_end, n - 1))
 
-        train_sessions = sessions[:train_end]
-        test_sessions = sessions[train_end:test_end]
-        validation_sessions = sessions[test_end:]
+    train_subjects = subjects[:train_end]
+    test_subjects = subjects[train_end:test_end]
+    validation_subjects = subjects[test_end:]
 
-        train_df = subject_df[subject_df["session_id"].astype(str).isin(train_sessions)].copy()
-        test_df = subject_df[subject_df["session_id"].astype(str).isin(test_sessions)].copy()
-        validation_df = subject_df[subject_df["session_id"].astype(str).isin(validation_sessions)].copy()
+    train_df = df[df["subject_id"].isin(train_subjects)].copy()
+    test_df = df[df["subject_id"].isin(test_subjects)].copy()
+    validation_df = df[df["subject_id"].isin(validation_subjects)].copy()
 
-        train_parts.append(train_df)
-        test_parts.append(test_df)
-        validation_parts.append(validation_df)
-
-        summary_rows.append(
-            {
-                "subject_id": subject_id,
-                "split_method": "session_level_grouped_by_subject",
-                "all_sessions": ",".join(map(str, sorted(sessions, key=session_sort_key))),
-                "train_sessions": ",".join(map(str, sorted(train_sessions, key=session_sort_key))),
-                "test_sessions": ",".join(map(str, sorted(test_sessions, key=session_sort_key))),
-                "validation_sessions": ",".join(map(str, sorted(validation_sessions, key=session_sort_key))),
-                "total_rows": len(subject_df),
-                "train_rows": len(train_df),
-                "test_rows": len(test_df),
-                "validation_rows": len(validation_df),
-            }
-        )
+    assignments = {
+        subject_id: split_name
+        for split_name, split_subjects in [
+            ("train", train_subjects),
+            ("test", test_subjects),
+            ("validation", validation_subjects),
+        ]
+        for subject_id in split_subjects
+    }
+    summary_df = pd.DataFrame(
+        {
+            "subject_id": subjects,
+            "split_method": "subject_wise_stable_order",
+            "assigned_split": [assignments[subject_id] for subject_id in subjects],
+            "total_rows": [
+                int((df["subject_id"] == subject_id).sum())
+                for subject_id in subjects
+            ],
+        }
+    )
 
     return (
-        pd.concat(train_parts, ignore_index=True),
-        pd.concat(test_parts, ignore_index=True),
-        pd.concat(validation_parts, ignore_index=True),
-        pd.DataFrame(summary_rows),
-        "session_level_grouped_by_subject",
+        train_df,
+        test_df,
+        validation_df,
+        summary_df,
+        "subject_wise_stable_order",
     )
 
 
@@ -187,10 +238,12 @@ def create_three_way_split(pipeline_root, output_root, mode, seed):
     else:
         mode_to_use = mode
 
-    if mode_to_use == "session":
-        train_df, test_df, validation_df, summary_df, split_method = split_sessions_grouped(df, seed)
-    elif mode_to_use == "row":
+    if mode_to_use in {"auto", "session", "row", "sequential"}:
         train_df, test_df, validation_df, summary_df, split_method = split_rows_grouped(df, seed)
+    elif mode_to_use == "random":
+        train_df, test_df, validation_df, summary_df, split_method = split_rows_randomly(df, seed)
+    elif mode_to_use == "subject":
+        train_df, test_df, validation_df, summary_df, split_method = split_subjects_grouped(df)
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
@@ -208,7 +261,13 @@ def create_three_way_split(pipeline_root, output_root, mode, seed):
     validation_df.to_csv(validation_path, index=False)
     summary_df.to_csv(summary_path, index=False)
 
-    total_rows = len(train_df) + len(test_df) + len(validation_df)
+    total_rows = len(df)
+    skipped_rows = total_rows - len(train_df) - len(test_df) - len(validation_df)
+    seed_note = (
+        f"`{seed}`"
+        if split_method == "random_grouped_by_subject"
+        else "not used by this deterministic split"
+    )
 
     report = f"""# Three-way split report
 
@@ -216,9 +275,10 @@ def create_three_way_split(pipeline_root, output_root, mode, seed):
 
 - Source feature file: `{feature_path}`
 - Split method: `{split_method}`
-- Random seed: `{seed}`
+- Random seed: {seed_note}
 - Total rows: {total_rows}
 - Train rows: {len(train_df)}
+- Skipped rows: {skipped_rows}
 - Test rows: {len(test_df)}
 - Validation rows: {len(validation_df)}
 - Train percent: {len(train_df) / total_rows:.3f}
@@ -248,6 +308,7 @@ The validation split should stay untouched until the separate validation pipelin
         "split_method": split_method,
         "total_rows": total_rows,
         "train_rows": len(train_df),
+        "skipped_rows": skipped_rows,
         "test_rows": len(test_df),
         "validation_rows": len(validation_df),
         "train_percent": round(len(train_df) / total_rows, 4),
@@ -267,7 +328,11 @@ def main():
     parser = argparse.ArgumentParser(description="Create 60/20/20 train/test/validation feature splits.")
     parser.add_argument("--pipeline-root", required=True)
     parser.add_argument("--output-root", required=True)
-    parser.add_argument("--mode", choices=["auto", "session", "row"], default="auto")
+    parser.add_argument(
+        "--mode",
+        choices=["auto", "session", "row", "random", "sequential", "subject"],
+        default="auto",
+    )
     parser.add_argument("--seed", type=int, default=42)
 
     args = parser.parse_args()
