@@ -207,6 +207,19 @@ def make_models():
     }
 
 
+def filter_models(models, selected_model_names=None):
+    if selected_model_names is None:
+        return models
+
+    selected_model_names = list(selected_model_names)
+    missing_models = [name for name in selected_model_names if name not in models]
+
+    if missing_models:
+        raise ValueError(f"Unknown model name(s): {missing_models}")
+
+    return {name: models[name] for name in selected_model_names}
+
+
 def get_model_classes(model):
     if hasattr(model, "classes_"):
         return list(model.classes_)
@@ -621,6 +634,7 @@ def run_authentication_evaluation(
     output_dir=None,
     threshold_step=0.01,
     max_impostors_per_segment=None,
+    selected_model_names=None,
 ):
     pipeline_root = resolve_path(pipeline_root)
 
@@ -653,6 +667,7 @@ def run_authentication_evaluation(
         raise ValueError(f"Test set contains subjects not present in train/enrollment set: {missing_test_classes}")
 
     models = make_models()
+    models = filter_models(models, selected_model_names=selected_model_names)
 
     all_trials = []
     model_status_rows = []

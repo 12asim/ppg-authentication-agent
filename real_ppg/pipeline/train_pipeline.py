@@ -152,8 +152,22 @@ def build_models():
     }
 
 
-def train_and_test_models(X_train, y_train, X_test, y_test):
+def filter_models(models, selected_model_names=None):
+    if selected_model_names is None:
+        return models
+
+    selected_model_names = list(selected_model_names)
+    missing_models = [name for name in selected_model_names if name not in models]
+
+    if missing_models:
+        raise ValueError(f"Unknown model name(s): {missing_models}")
+
+    return {name: models[name] for name in selected_model_names}
+
+
+def train_and_test_models(X_train, y_train, X_test, y_test, selected_model_names=None):
     models = build_models()
+    models = filter_models(models, selected_model_names=selected_model_names)
 
     result_rows = []
     trained_models = {}
@@ -281,7 +295,7 @@ def write_report(
     return report_path, cm_path
 
 
-def run_train_pipeline(split_root, output_dir):
+def run_train_pipeline(split_root, output_dir, selected_model_names=None):
     split_root = Path(split_root)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -300,6 +314,7 @@ def run_train_pipeline(split_root, output_dir):
         y_train=y_train,
         X_test=X_test,
         y_test=y_test,
+        selected_model_names=selected_model_names,
     )
 
     best_model = trained_models[best_model_name]
