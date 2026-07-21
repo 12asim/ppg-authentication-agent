@@ -159,6 +159,6 @@ If you use this software in academic work, cite the repository and the associate
   title  = {ML Agent Pipeline},
   author = {Asim Shirinov},
   year   = {2026},
-  url    = {Repository URL to be added}
+  url    = {https://github.com/12asim/ml-agent-pipeline-prototype}
 }
 ```
