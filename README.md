@@ -1,4 +1,4 @@
-# ML Agent Pipeline
+# AI-Assisted PPG Authentication Agent
 
 ML Agent Pipeline is an AI-assisted machine learning workflow for photoplethysmography (PPG) biometric authentication research. Developed as an undergraduate research project at Clarkson University under the supervision of Dr. Mahesh Banavar, the project provides an end-to-end pipeline for processing raw PPG recordings, training biometric identification models, evaluating authentication performance, and generating reproducible experiment reports.
 
