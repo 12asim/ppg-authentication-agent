@@ -247,6 +247,38 @@ def create_three_way_split(pipeline_root, output_root, mode, seed):
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
+    empty_splits = [
+        name
+        for name, split_df in [
+            ("train", train_df),
+            ("test", test_df),
+            ("validation", validation_df),
+        ]
+        if split_df.empty
+    ]
+    if empty_splits:
+        if mode_to_use == "subject":
+            hint = "Subject mode needs at least 3 subjects."
+        elif mode_to_use == "random":
+            hint = "Random mode needs at least 3 good segments per subject."
+        else:
+            hint = (
+                "Recordings are probably too short. Each one needs at least "
+                "6 good segments, so a bit over a minute of clean signal."
+            )
+
+        result = {
+            "success": False,
+            "message": f"Not enough data to split. Nothing left for: {', '.join(empty_splits)}. {hint}",
+            "split_method": split_method,
+            "total_rows": len(df),
+            "train_rows": len(train_df),
+            "test_rows": len(test_df),
+            "validation_rows": len(validation_df),
+        }
+        print(json.dumps(result, indent=2))
+        return result
+
     splits_dir = output_root / config.SPLITS_DIR_NAME
     splits_dir.mkdir(parents=True, exist_ok=True)
 
@@ -337,12 +369,15 @@ def main():
 
     args = parser.parse_args()
 
-    create_three_way_split(
+    result = create_three_way_split(
         pipeline_root=args.pipeline_root,
         output_root=args.output_root,
         mode=args.mode,
         seed=args.seed,
     )
+
+    if not result["success"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
